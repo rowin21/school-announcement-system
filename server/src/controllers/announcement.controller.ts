@@ -42,7 +42,21 @@ export const getAnnouncementById = async (req: Request, res: Response) => {
 };
 
 export const createAnnouncement = async (req: Request, res: Response) => {
-  const { audio_clip_id, target_type, target_ids, mode, scheduled_at } = req.body;
+  const { 
+    audio_clip_id, 
+    target_type, 
+    target_ids, 
+    targetType, 
+    targetIds, 
+    mode, 
+    scheduled_at 
+  } = req.body;
+  
+  // Map camelCase to snake_case if provided
+  const actualTargetType = target_type || targetType;
+  const actualTargetIds = target_ids || targetIds;
+  const actualAudioClipId = audio_clip_id || req.body.audioClipId;
+  const actualScheduledAt = scheduled_at || req.body.scheduledAt;
   
   const connection = await pool.getConnection();
   try {
@@ -50,12 +64,12 @@ export const createAnnouncement = async (req: Request, res: Response) => {
 
     const [result] = await connection.query<ResultSetHeader>(
       'INSERT INTO announcements (audio_clip_id, target_type, mode, status, scheduled_at) VALUES (?, ?, ?, ?, ?)',
-      [audio_clip_id, target_type, mode, 'pending', scheduled_at]
+      [actualAudioClipId, actualTargetType, mode, 'pending', actualScheduledAt]
     );
     const announcementId = result.insertId;
 
-    if (target_ids && target_ids.length > 0) {
-      const values = target_ids.map((tid: number) => [announcementId, target_type, tid]);
+    if (actualTargetIds && actualTargetIds.length > 0) {
+      const values = actualTargetIds.map((tid: number) => [announcementId, actualTargetType, tid]);
       await connection.query('INSERT INTO announcement_targets (announcement_id, target_entity, entity_id) VALUES ?', [values]);
     }
 

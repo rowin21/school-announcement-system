@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config';
 
 const BellsPage = () => {
   const [bells, setBells] = useState<any[]>([]);
@@ -27,20 +28,20 @@ const BellsPage = () => {
   }, []);
 
   const fetchBells = async () => {
-    const res = await fetch('http://localhost:4000/api/bells');
+    const res = await fetch(`${API_BASE_URL}/bells`);
     setBells(await res.json());
   };
 
   const fetchClips = async () => {
-    const res = await fetch('http://localhost:4000/api/audio/clips');
+    const res = await fetch(`${API_BASE_URL}/audio/clips`);
     setClips(await res.json());
   };
 
   const fetchZones = async () => {
     const [f, g, s] = await Promise.all([
-      fetch('http://localhost:4000/api/zones/floors').then(r => r.json()),
-      fetch('http://localhost:4000/api/zones/grades').then(r => r.json()),
-      fetch('http://localhost:4000/api/zones/sections').then(r => r.json())
+      fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json())
     ]);
     setFloors(f);
     setGrades(g);
@@ -49,7 +50,7 @@ const BellsPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = editingBell ? `http://localhost:4000/api/bells/${editingBell.id}` : 'http://localhost:4000/api/bells';
+    const url = editingBell ? `${API_BASE_URL}/bells/${editingBell.id}` : `${API_BASE_URL}/bells`;
     const method = editingBell ? 'PUT' : 'POST';
     
     await fetch(url, {
@@ -66,12 +67,12 @@ const BellsPage = () => {
 
   const deleteBell = async (id: number) => {
     if (!confirm('Are you sure?')) return;
-    await fetch(`http://localhost:4000/api/bells/${id}`, { method: 'DELETE' });
+    await fetch(`${API_BASE_URL}/bells/${id}`, { method: 'DELETE' });
     fetchBells();
   };
 
   const toggleBell = async (id: number) => {
-    await fetch(`http://localhost:4000/api/bells/${id}/toggle`, { method: 'PATCH' });
+    await fetch(`${API_BASE_URL}/bells/${id}/toggle`, { method: 'PATCH' });
     fetchBells();
   };
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_BASE_URL, WS_BASE_URL } from '../config';
 
 const EmergencyPage = () => {
   const [status, setStatus] = useState<{ E1: boolean, E2: boolean }>({ E1: false, E2: false });
@@ -14,7 +15,7 @@ const EmergencyPage = () => {
 
   const fetchStatus = async () => {
     try {
-      const res = await fetch('http://localhost:4000/api/emergency/status');
+      const res = await fetch(`${API_BASE_URL}/emergency/status`);
       const data = await res.json();
       setStatus(data);
     } catch (err) {
@@ -25,7 +26,7 @@ const EmergencyPage = () => {
   const triggerSiren = async (type: 'E1' | 'E2') => {
     setMsg(null);
     try {
-      const res = await fetch('http://localhost:4000/api/emergency/trigger', {
+      const res = await fetch(`${API_BASE_URL}/emergency/trigger`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type })
@@ -44,7 +45,7 @@ const EmergencyPage = () => {
   const startLive = async () => {
     setMsg(null);
     try {
-      const res = await fetch('http://localhost:4000/api/emergency/trigger', {
+      const res = await fetch(`${API_BASE_URL}/emergency/trigger`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'live' })
@@ -65,7 +66,7 @@ const EmergencyPage = () => {
       const source = audioCtx.createMediaStreamSource(stream);
       const pcmNode = new AudioWorkletNode(audioCtx, 'pcm-processor');
 
-      const ws = new WebSocket(`ws://localhost:4000${wsUrl}`);
+      const ws = new WebSocket(`${WS_BASE_URL}${wsUrl}`);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -100,7 +101,7 @@ const EmergencyPage = () => {
     const formData = new FormData();
     formData.append('audio', file);
     try {
-      const res = await fetch(`http://localhost:4000/api/emergency/upload?slot=${slot}`, {
+      const res = await fetch(`${API_BASE_URL}/emergency/upload?slot=${slot}`, {
         method: 'POST',
         body: formData
       });

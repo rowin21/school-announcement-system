@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import ZoneSelector from '../components/ZoneSelector';
+import { API_BASE_URL, WS_BASE_URL } from '../config';
 
 const DashboardPage = () => {
   const [activeTab, setActiveTab] = useState<'live' | 'record' | 'schedule'>('live');
@@ -32,12 +33,12 @@ const DashboardPage = () => {
   }, [activeTab]);
 
   const fetchClips = async () => {
-    const res = await fetch('http://localhost:4000/api/audio/clips');
+    const res = await fetch(`${API_BASE_URL}/audio/clips`);
     setClips(await res.json());
   };
 
   const fetchUpcoming = async () => {
-    const res = await fetch('http://localhost:4000/api/announcements');
+    const res = await fetch(`${API_BASE_URL}/announcements`);
     const data = await res.json();
     setUpcoming(data.filter((a: any) => a.status === 'pending' && a.mode === 'scheduled'));
   };
@@ -46,7 +47,7 @@ const DashboardPage = () => {
     setMsg(null);
     try {
       // Create announcement record
-      const annRes = await fetch('http://localhost:4000/api/announcements', {
+      const annRes = await fetch(`${API_BASE_URL}/announcements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...selection, mode: 'live' })
@@ -67,25 +68,47 @@ const DashboardPage = () => {
       const source = audioCtx.createMediaStreamSource(stream);
       const pcmNode = new AudioWorkletNode(audioCtx, 'pcm-processor');
 
-      const ws = new WebSocket(`ws://localhost:4000/ws/live-audio`);
+      const ws = new WebSocket(`${WS_BASE_URL}/ws/live-audio`);
       wsRef.current = ws;
 
       ws.onopen = () => {
-        setIsBroadcasting(true);
+        console.log('✅ WebSocket connected to:', ws.url);
         // Send header
-        ws.send(JSON.stringify(selection));
-        
-        pcmNode.port.onmessage = (event) => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(event.data);
-          }
-        };
-        source.connect(pcmNode);
+        const header = JSON.stringify(selection);
+        console.log('📤 Sending header:', header);
+        ws.send(header);
       };
 
-      ws.onclose = () => stopLive();
-      ws.onerror = () => {
-        setMsg({ type: 'error', text: 'WebSocket error.' });
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.status === 'streaming') {
+            console.log(`🚀 Server ready! Streaming to ${data.speakerCount} speakers.`);
+            setIsBroadcasting(true);
+            
+            // Now that server is ready, start sending audio
+            pcmNode.port.onmessage = (msgEvent) => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(msgEvent.data);
+              }
+            };
+            source.connect(pcmNode);
+          } else if (data.error) {
+            setMsg({ type: 'error', text: `Server error: ${data.error}` });
+            stopLive();
+          }
+        } catch (err) {
+          console.warn('Non-JSON message from server:', event.data);
+        }
+      };
+
+      ws.onclose = (event) => {
+        console.log('🔴 WebSocket closed:', event.code, event.reason);
+        stopLive();
+      };
+      ws.onerror = (err) => {
+        console.error('❌ WebSocket error object:', err);
+        setMsg({ type: 'error', text: 'WebSocket error. Check browser console.' });
         stopLive();
       };
     } catch (err: any) {
@@ -131,20 +154,20 @@ const DashboardPage = () => {
       formData.append('audio', audioBlob, 'recording.wav');
       formData.append('label', `Recording ${new Date().toLocaleString()}`);
       
-      const uploadRes = await fetch('http://localhost:4000/api/audio/upload', {
+      const uploadRes = await fetch(`${API_BASE_URL}/audio/upload`, {
         method: 'POST',
         body: formData
       });
       const clip = await uploadRes.json();
 
-      const annRes = await fetch('http://localhost:4000/api/announcements', {
+      const annRes = await fetch(`${API_BASE_URL}/announcements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...selection, audio_clip_id: clip.id, mode: 'recorded' })
       });
       const ann = await annRes.json();
 
-      await fetch(`http://localhost:4000/api/announcements/${ann.id}/dispatch`, { method: 'POST' });
+      await fetch(`${API_BASE_URL}/announcements/${ann.id}/dispatch`, { method: 'POST' });
       setMsg({ type: 'success', text: 'Recording sent successfully!' });
       setAudioBlob(null);
       setAudioUrl(null);
@@ -157,7 +180,7 @@ const DashboardPage = () => {
     if (!selectedClipId || !scheduledAt) return;
     setMsg(null);
     try {
-      await fetch('http://localhost:4000/api/announcements', {
+      await fetch(`${API_BASE_URL}/announcements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

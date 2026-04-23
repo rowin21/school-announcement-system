@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config';
 
 interface Zone {
   id: number;
@@ -32,9 +33,9 @@ const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
   const fetchData = async () => {
     try {
       const [f, g, s] = await Promise.all([
-        fetch('http://localhost:4000/api/zones/floors').then(r => r.json()),
-        fetch('http://localhost:4000/api/zones/grades').then(r => r.json()),
-        fetch('http://localhost:4000/api/zones/sections').then(r => r.json())
+        fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
+        fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
+        fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json())
       ]);
       setFloors(f);
       setGrades(g);

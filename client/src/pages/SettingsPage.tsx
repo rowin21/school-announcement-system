@@ -1,39 +1,54 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE_URL } from '../config';
 
 const SettingsPage = () => {
+  const [floors, setFloors] = useState<any[]>([]);
+  const [grades, setGrades] = useState<any[]>([]);
+  const [sections, setSections] = useState<any[]>([]);
+
+  const fetchMetadata = async () => {
+    const [f, g, s] = await Promise.all([
+      fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json())
+    ]);
+    setFloors(f);
+    setGrades(g);
+    setSections(s);
+  };
+
+  useEffect(() => {
+    fetchMetadata();
+  }, []);
+
   return (
     <div>
       <h2 className="heading-l">Settings</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <AccordionSection title="Floors" endpoint="/api/zones/floors">
-          {(data, refresh) => <ZoneList data={data} refresh={refresh} type="floor" />}
+        <AccordionSection title="Floors" refreshMetadata={fetchMetadata}>
+          {(refresh) => <ZoneList data={floors} refresh={() => { refresh(); fetchMetadata(); }} type="floor" />}
         </AccordionSection>
-        <AccordionSection title="Grades" endpoint="/api/zones/grades">
-          {(data, refresh) => <ZoneList data={data} refresh={refresh} type="grade" />}
+        <AccordionSection title="Grades" refreshMetadata={fetchMetadata}>
+          {(refresh) => <ZoneList data={grades} refresh={() => { refresh(); fetchMetadata(); }} type="grade" />}
         </AccordionSection>
-        <AccordionSection title="Sections" endpoint="/api/zones/sections">
-          {(data, refresh) => <ZoneList data={data} refresh={refresh} type="section" />}
+        <AccordionSection title="Sections" refreshMetadata={fetchMetadata}>
+          {(refresh) => <ZoneList data={sections} refresh={() => { refresh(); fetchMetadata(); }} type="section" grades={grades} floors={floors} />}
         </AccordionSection>
-        <AccordionSection title="Speakers" endpoint="/api/zones/speakers">
-          {(data, refresh) => <SpeakerList data={data} refresh={refresh} />}
+        <AccordionSection title="Speakers" refreshMetadata={fetchMetadata}>
+          {(refresh) => <SpeakerList refresh={() => { refresh(); fetchMetadata(); }} sections={sections} floors={floors} />}
         </AccordionSection>
       </div>
     </div>
   );
 };
 
-const AccordionSection = ({ title, endpoint, children }: { title: string, endpoint: string, children: (data: any[], refresh: () => void) => React.ReactNode }) => {
+const AccordionSection = ({ title, children, refreshMetadata }: any) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [data, setData] = useState<any[]>([]);
+  const [localData, setLocalData] = useState<any[]>([]);
 
   const refresh = async () => {
-    const res = await fetch(`http://localhost:4000${endpoint}`);
-    setData(await res.json());
+    await refreshMetadata();
   };
-
-  useEffect(() => {
-    if (isOpen) refresh();
-  }, [isOpen]);
 
   return (
     <div className="card" style={{ padding: 0 }}>
@@ -46,25 +61,25 @@ const AccordionSection = ({ title, endpoint, children }: { title: string, endpoi
       </div>
       {isOpen && (
         <div style={{ padding: '0 20px 20px 20px', borderTop: '1px solid var(--border)' }}>
-          {children(data, refresh)}
+          {children(refresh)}
         </div>
       )}
     </div>
   );
 };
 
-const ZoneList = ({ data, refresh, type }: any) => {
+const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
   const [isAdding, setIsAdding] = useState(false);
   const [formData, setFormData] = useState<any>({});
 
   const handleDelete = async (id: number) => {
-    await fetch(`http://localhost:4000/api/zones/${type}s/${id}`, { method: 'DELETE' });
+    await fetch(`${API_BASE_URL}/zones/${type}s/${id}`, { method: 'DELETE' });
     refresh();
   };
 
   const handleSave = async (e: any) => {
     e.preventDefault();
-    await fetch(`http://localhost:4000/api/zones/${type}s`, {
+    await fetch(`${API_BASE_URL}/zones/${type}s`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formData)
@@ -102,54 +117,73 @@ const ZoneList = ({ data, refresh, type }: any) => {
       {!isAdding ? (
         <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Add {type}</button>
       ) : (
-        <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'flex', gap: '10px' }}>
+        <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '400px' }}>
           {type === 'floor' && (
             <>
-              <input placeholder="Name" onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-              <input type="number" placeholder="Number" onChange={e => setFormData({ ...formData, floor_number: e.target.value })} required />
+              <input placeholder="Floor Name (e.g. Ground Floor)" onChange={e => setFormData({ ...formData, name: e.target.value })} required />
+              <input type="number" placeholder="Floor Number" onChange={e => setFormData({ ...formData, floor_number: e.target.value })} required />
             </>
           )}
           {type === 'grade' && (
-            <input type="number" placeholder="Grade Number" onChange={e => setFormData({ ...formData, grade_number: e.target.value })} required />
+            <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" onChange={e => setFormData({ ...formData, grade_number: e.target.value })} required />
           )}
           {type === 'section' && (
              <>
-              <input placeholder="Label" onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
-              <input type="number" placeholder="Grade ID" onChange={e => setFormData({ ...formData, grade_id: e.target.value })} required />
-              <input type="number" placeholder="Floor ID" onChange={e => setFormData({ ...formData, floor_id: e.target.value })} required />
+              <input placeholder="Section Label (e.g. A, B, Rose)" onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
+              <select onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
+                <option value="">Select Grade...</option>
+                {grades.map((g: any) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
+              </select>
+              <select onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
+                <option value="">Select Floor...</option>
+                {floors.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
              </>
           )}
-          <button type="submit" className="btn-primary">Save</button>
-          <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button type="submit" className="btn-primary">Save</button>
+            <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
+          </div>
         </form>
       )}
     </div>
   );
 };
 
-const SpeakerList = ({ data, refresh }: any) => {
+const SpeakerList = ({ refresh, sections, floors }: any) => {
+  const [data, setData] = useState<any[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [formData, setFormData] = useState<any>({ rtp_port: 5004, location_type: 'classroom' });
 
+  const fetchSpeakers = async () => {
+    const res = await fetch(`${API_BASE_URL}/zones/speakers`);
+    setData(await res.json());
+  };
+
+  useEffect(() => {
+    fetchSpeakers();
+  }, []);
+
   const handleToggle = async (id: number) => {
-    await fetch(`http://localhost:4000/api/zones/speakers/${id}/toggle`, { method: 'PATCH' });
-    refresh();
+    await fetch(`${API_BASE_URL}/zones/speakers/${id}/toggle`, { method: 'PATCH' });
+    fetchSpeakers();
   };
 
   const handleDelete = async (id: number) => {
-    await fetch(`http://localhost:4000/api/zones/speakers/${id}`, { method: 'DELETE' });
-    refresh();
+    await fetch(`${API_BASE_URL}/zones/speakers/${id}`, { method: 'DELETE' });
+    fetchSpeakers();
   };
 
   const handleSave = async (e: any) => {
     e.preventDefault();
-    await fetch(`http://localhost:4000/api/zones/speakers`, {
+    await fetch(`${API_BASE_URL}/zones/speakers`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formData)
     });
     setIsAdding(false);
     setFormData({ rtp_port: 5004, location_type: 'classroom' });
+    fetchSpeakers();
     refresh();
   };
 
@@ -186,17 +220,24 @@ const SpeakerList = ({ data, refresh }: any) => {
         <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Add Speaker</button>
       ) : (
         <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <input placeholder="Label" onChange={e => setFormData({ ...formData, label: e.target.value })} required />
-          <input placeholder="IP Address" onChange={e => setFormData({ ...formData, ip_address: e.target.value })} required />
-          <input type="number" placeholder="Port (5004)" onChange={e => setFormData({ ...formData, rtp_port: e.target.value })} />
+          <input placeholder="Speaker Label (e.g. Room 101)" onChange={e => setFormData({ ...formData, label: e.target.value })} required />
+          <input placeholder="IP Address (e.g. 192.168.1.50)" onChange={e => setFormData({ ...formData, ip_address: e.target.value })} required />
+          <input type="number" placeholder="Port (Default 5004)" value={formData.rtp_port} onChange={e => setFormData({ ...formData, rtp_port: e.target.value })} />
           <select onChange={e => setFormData({ ...formData, location_type: e.target.value })}>
             <option value="classroom">Classroom</option>
             <option value="corridor">Corridor</option>
             <option value="office">Office</option>
+            <option value="hall">Hall</option>
           </select>
-          <input type="number" placeholder="Section ID" onChange={e => setFormData({ ...formData, section_id: e.target.value })} />
-          <input type="number" placeholder="Floor ID" onChange={e => setFormData({ ...formData, floor_id: e.target.value })} />
-          <button type="submit" className="btn-primary">Save</button>
+          <select onChange={e => setFormData({ ...formData, section_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Select Section (Optional)...</option>
+            {sections.map((s: any) => <option key={s.id} value={s.id}>{s.section_label}</option>)}
+          </select>
+          <select onChange={e => setFormData({ ...formData, floor_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Select Floor (Optional)...</option>
+            {floors.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+          <button type="submit" className="btn-primary">Save Speaker</button>
           <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
         </form>
       )}

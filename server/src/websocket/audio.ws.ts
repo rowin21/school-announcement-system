@@ -1,47 +1,81 @@
 import { WebSocketServer, WebSocket } from 'ws';
-import { IncomingMessage } from 'http';
-import { Server } from 'http';
+import { IncomingMessage, Server } from 'http';
 import { resolveTargetSpeakers, startLiveRTPStream } from '../services/rtp.service';
 import { ChildProcess } from 'child_process';
+import url from 'url';
 
 export function initWebSocket(server: Server): void {
-  const wss = new WebSocketServer({ server, path: '/ws/live-audio' });
+  // Create servers without attaching them to the HTTP server yet
+  const liveWss = new WebSocketServer({ noServer: true });
+  const emergencyWss = new WebSocketServer({ noServer: true });
 
-  wss.on('connection', (ws: WebSocket, _req: IncomingMessage) => {
-    console.log('🎙️  WebSocket client connected for live audio');
+  // Handle manual upgrade to route paths correctly
+  server.on('upgrade', (request, socket, head) => {
+    const pathname = url.parse(request.url || '').pathname;
+
+    if (pathname === '/ws/live-audio') {
+      liveWss.handleUpgrade(request, socket, head, (ws) => {
+        liveWss.emit('connection', ws, request);
+      });
+    } else if (pathname === '/ws/emergency') {
+      emergencyWss.handleUpgrade(request, socket, head, (ws) => {
+        emergencyWss.emit('connection', ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  // Standard Live Audio Handler
+  liveWss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    console.log(`🎙️  New Live Audio Connection from ${req.socket.remoteAddress}`);
 
     let ffmpegProcesses: ChildProcess[] = [];
     let headerReceived = false;
+    let isProcessingHeader = false;
 
     ws.on('message', async (data: Buffer | string) => {
-      // First message must be a JSON header:
-      // { targetType: 'section'|'grade'|'floor'|'school', targetIds: number[] }
-      // All subsequent messages are raw PCM binary audio frames (s16le, 16000Hz, mono)
-
       if (!headerReceived) {
+        if (isProcessingHeader) return;
+        isProcessingHeader = true;
+        
         try {
-          const header = JSON.parse(data.toString());
+          const dataStr = data.toString();
+          console.log('📩 Received header string:', dataStr);
+          
+          const header = JSON.parse(dataStr);
           const { targetType, targetIds } = header;
+          console.log(`🔍 Resolving targets: ${targetType} (IDs: ${targetIds})`);
 
-          // Resolve all target speakers from DB
           const speakers = await resolveTargetSpeakers(targetType, targetIds || []);
-          console.log(`🔊 Live stream targeting ${speakers.length} speaker(s)`);
+          console.log(`🔊 Target resolved: ${speakers.length} speakers found.`);
 
-          // Start one ffmpeg RTP process per speaker
-          ffmpegProcesses = speakers.map(spk =>
-            startLiveRTPStream(spk.ip_address, spk.rtp_port)
-          );
+          ffmpegProcesses = speakers.map(spk => {
+            console.log(`🚀 Starting RTP stream to ${spk.ip_address}:${spk.rtp_port}`);
+            const proc = startLiveRTPStream(spk.ip_address, spk.rtp_port);
+            
+            proc.on('error', (err: any) => {
+              if (err.code === 'ENOENT') {
+                console.error(`❌ CRITICAL: ffmpeg not found! Please install ffmpeg and add it to your PATH.`);
+                ws.send(JSON.stringify({ error: 'FFmpeg not installed on server.' }));
+              } else {
+                console.error(`❌ ffmpeg process error: ${err.message}`);
+              }
+            });
+
+            return proc;
+          });
 
           headerReceived = true;
           ws.send(JSON.stringify({ status: 'streaming', speakerCount: speakers.length }));
-        } catch (err) {
-          ws.send(JSON.stringify({ error: 'Invalid header' }));
+        } catch (err: any) {
+          console.error('❌ WebSocket Header Error:', err.message);
+          ws.send(JSON.stringify({ error: 'Invalid header', details: err.message }));
           ws.close();
         }
         return;
       }
 
-      // Pipe raw PCM binary frames to all ffmpeg processes stdin
       if (Buffer.isBuffer(data)) {
         ffmpegProcesses.forEach(proc => {
           if (proc.stdin && !proc.stdin.destroyed) {
@@ -51,8 +85,8 @@ export function initWebSocket(server: Server): void {
       }
     });
 
-    ws.on('close', () => {
-      console.log('🔴 WebSocket closed — stopping live RTP streams');
+    ws.on('close', (code, reason) => {
+      console.log(`🔴 WebSocket closed (Code: ${code}, Reason: ${reason}) — stopping RTP`);
       ffmpegProcesses.forEach(proc => {
         try {
           proc.stdin?.end();
@@ -63,24 +97,21 @@ export function initWebSocket(server: Server): void {
     });
 
     ws.on('error', (err) => {
-      console.error('WebSocket error:', err.message);
+      console.error('❌ WebSocket server-side error:', err.message);
     });
   });
 
-  console.log('✅ WebSocket server ready at ws://localhost/ws/live-audio');
+  // Emergency Audio Handler
+  emergencyWss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
+    console.log(`🚨 EMERGENCY connection from ${req.socket.remoteAddress}`);
 
-  const emergencyWss = new WebSocketServer({ server, path: '/ws/emergency' });
-
-  emergencyWss.on('connection', async (ws: WebSocket) => {
-    console.log('🚨 EMERGENCY live audio connection established');
-
-    // Resolve all target speakers for school-wide announcement
     const speakers = await resolveTargetSpeakers('school', []);
-    console.log(`🔊 Emergency stream targeting all ${speakers.length} active speakers`);
+    console.log(`🔊 Emergency targeting all ${speakers.length} active speakers`);
 
-    const ffmpegProcesses = speakers.map(spk =>
-      startLiveRTPStream(spk.ip_address, spk.rtp_port)
-    );
+    const ffmpegProcesses = speakers.map(spk => {
+      console.log(`🚀 Emergency RTP to ${spk.ip_address}:${spk.rtp_port}`);
+      return startLiveRTPStream(spk.ip_address, spk.rtp_port);
+    });
 
     ws.on('message', (data: Buffer) => {
       if (Buffer.isBuffer(data)) {
@@ -93,7 +124,7 @@ export function initWebSocket(server: Server): void {
     });
 
     ws.on('close', () => {
-      console.log('🔴 Emergency WebSocket closed — stopping RTP streams');
+      console.log('🔴 Emergency WebSocket closed');
       ffmpegProcesses.forEach(proc => {
         try {
           proc.stdin?.end();
@@ -103,9 +134,9 @@ export function initWebSocket(server: Server): void {
     });
 
     ws.on('error', (err) => {
-      console.error('Emergency WebSocket error:', err.message);
+      console.error('🚨 Emergency WebSocket error:', err.message);
     });
   });
 
-  console.log('✅ Emergency WebSocket ready at ws://localhost/ws/emergency');
+  console.log('✅ WebSocket routing initialized (/ws/live-audio, /ws/emergency)');
 }
