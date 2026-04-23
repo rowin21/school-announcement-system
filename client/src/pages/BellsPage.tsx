@@ -34,7 +34,8 @@ const BellsPage = () => {
 
   const fetchClips = async () => {
     const res = await fetch(`${API_BASE_URL}/audio/clips`);
-    setClips(await res.json());
+    const data = await res.json();
+    setClips(data.filter((c: any) => c.clip_type === 'bell'));
   };
 
   const fetchZones = async () => {

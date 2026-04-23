@@ -3,8 +3,14 @@ import * as emergencyController from '../controllers/emergency.controller';
 
 const router = Router();
 
-router.post('/trigger', emergencyController.triggerEmergency);
-router.post('/upload', emergencyController.upload.single('audio'), emergencyController.uploadEmergencyAudio);
-router.get('/status', emergencyController.getEmergencyStatus);
+router.get('/', emergencyController.getEmergencies);
+router.post('/', emergencyController.upload.single('audio'), emergencyController.createEmergency);
+router.post('/trigger/:id', emergencyController.triggerEmergency);
+router.delete('/:id', emergencyController.deleteEmergency);
+
+// Keep legacy trigger for live if needed, or handle live differently
+router.post('/trigger-live', (req, res) => {
+    res.json({ status: 'ok', wsUrl: '/ws/emergency' });
+});
 
 export default router;

@@ -13,11 +13,11 @@ export const getFloors = async (_req: Request, res: Response) => {
 };
 
 export const createFloor = async (req: Request, res: Response) => {
-  const { name, floor_number } = req.body;
+  const { name, floor_number, multicast_ip } = req.body;
   try {
     const [result] = await pool.query<ResultSetHeader>(
-      'INSERT INTO floors (name, floor_number) VALUES (?, ?)',
-      [name, floor_number]
+      'INSERT INTO floors (name, floor_number, multicast_ip) VALUES (?, ?, ?)',
+      [name, floor_number, multicast_ip]
     );
     const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM floors WHERE id = ?', [result.insertId]);
     res.status(201).json(rows[0]);
@@ -28,9 +28,12 @@ export const createFloor = async (req: Request, res: Response) => {
 
 export const updateFloor = async (req: Request, res: Response) => {
   const { id } = req.params;
-  const { name, floor_number } = req.body;
+  const { name, floor_number, multicast_ip } = req.body;
   try {
-    await pool.query('UPDATE floors SET name = ?, floor_number = ? WHERE id = ?', [name, floor_number, id]);
+    await pool.query(
+      'UPDATE floors SET name = ?, floor_number = ?, multicast_ip = ? WHERE id = ?',
+      [name, floor_number, multicast_ip, id]
+    );
     const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM floors WHERE id = ?', [id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(rows[0]);
@@ -60,15 +63,32 @@ export const getGrades = async (_req: Request, res: Response) => {
 };
 
 export const createGrade = async (req: Request, res: Response) => {
-  const { grade_number } = req.body;
+  const { grade_number, multicast_ip } = req.body;
   try {
-    const [result] = await pool.query<ResultSetHeader>('INSERT INTO grades (grade_number) VALUES (?)', [grade_number]);
+    const [result] = await pool.query<ResultSetHeader>(
+      'INSERT INTO grades (grade_number, multicast_ip) VALUES (?, ?)',
+      [grade_number, multicast_ip]
+    );
     const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM grades WHERE id = ?', [result.insertId]);
     res.status(201).json(rows[0]);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
 };
+
+export const updateGrade = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { grade_number, multicast_ip } = req.body;
+  try {
+    await pool.query('UPDATE grades SET grade_number = ?, multicast_ip = ? WHERE id = ?', [grade_number, multicast_ip, id]);
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM grades WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 
 export const deleteGrade = async (req: Request, res: Response) => {
   const { id } = req.params;

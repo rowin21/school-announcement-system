@@ -202,10 +202,10 @@ const DashboardPage = () => {
       <ZoneSelector onSelectionChange={setSelection} />
       
       <div>
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', borderBottom: '1px solid var(--border)', paddingBottom: '10px' }}>
-          <TabButton active={activeTab === 'live'} onClick={() => setActiveTab('live')} label="Live Now" />
-          <TabButton active={activeTab === 'record'} onClick={() => setActiveTab('record')} label="Record & Send" />
-          <TabButton active={activeTab === 'schedule'} onClick={() => setActiveTab('schedule')} label="Schedule" />
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', background: 'var(--bg-secondary)', padding: '6px', borderRadius: '12px' }}>
+          <TabButton active={activeTab === 'live'} onClick={() => setActiveTab('live')} label="Live Broadcast" icon="🎙️" />
+          <TabButton active={activeTab === 'record'} onClick={() => setActiveTab('record')} label="Record & Play" icon="⏺️" />
+          <TabButton active={activeTab === 'schedule'} onClick={() => setActiveTab('schedule')} label="Scheduler" icon="📅" />
         </div>
 
         {msg && <div className={msg.type === 'error' ? 'error-msg' : 'success-msg'}>{msg.text}</div>}
@@ -290,19 +290,27 @@ const DashboardPage = () => {
   );
 };
 
-const TabButton = ({ active, onClick, label }: any) => (
+const TabButton = ({ active, onClick, label, icon }: any) => (
   <button 
     onClick={onClick}
     style={{
-      background: 'transparent',
+      flex: 1,
+      background: active ? 'white' : 'transparent',
       border: 'none',
-      borderBottom: active ? '3px solid var(--primary)' : '3px solid transparent',
-      borderRadius: 0,
-      padding: '10px 20px',
-      fontWeight: active ? '700' : '500',
-      color: active ? 'var(--primary)' : 'var(--text-secondary)'
+      borderRadius: '8px',
+      padding: '12px 20px',
+      fontWeight: '700',
+      color: active ? 'var(--primary)' : 'var(--text-secondary)',
+      boxShadow: active ? '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' : 'none',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '10px',
+      transition: 'all 0.2s ease',
+      cursor: 'pointer'
     }}
   >
+    <span style={{ fontSize: '18px' }}>{icon}</span>
     {label}
   </button>
 );

@@ -2,11 +2,13 @@ export interface Floor {
   id: number;
   name: string;
   floor_number: number;
+  multicast_ip?: string;
 }
 
 export interface Grade {
   id: number;
   grade_number: number;
+  multicast_ip?: string;
 }
 
 export interface Section {

@@ -5,16 +5,28 @@ const SettingsPage = () => {
   const [floors, setFloors] = useState<any[]>([]);
   const [grades, setGrades] = useState<any[]>([]);
   const [sections, setSections] = useState<any[]>([]);
+  const [settings, setSettings] = useState<any>({});
 
   const fetchMetadata = async () => {
-    const [f, g, s] = await Promise.all([
+    const [f, g, s, st] = await Promise.all([
       fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
       fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
-      fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json())
+      fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/settings`).then(r => r.json())
     ]);
     setFloors(f);
     setGrades(g);
     setSections(s);
+    setSettings(st);
+  };
+
+  const updateSetting = async (key: string, value: string) => {
+    await fetch(`${API_BASE_URL}/settings/${key}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value })
+    });
+    fetchMetadata();
   };
 
   useEffect(() => {
@@ -25,6 +37,20 @@ const SettingsPage = () => {
     <div>
       <h2 className="heading-l">Settings</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="card">
+          <h3 className="heading-s" style={{ marginBottom: '16px' }}>General Settings</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '10px', alignItems: 'center' }}>
+            <label>School-wide Multicast IP:</label>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <input 
+                value={settings.school_multicast_ip || ''} 
+                onChange={(e) => setSettings({ ...settings, school_multicast_ip: e.target.value })}
+                placeholder="e.g. 239.1.1.1"
+              />
+              <button className="btn-primary" onClick={() => updateSetting('school_multicast_ip', settings.school_multicast_ip)}>Update</button>
+            </div>
+          </div>
+        </div>
         <AccordionSection title="Floors" refreshMetadata={fetchMetadata}>
           {(refresh) => <ZoneList data={floors} refresh={() => { refresh(); fetchMetadata(); }} type="floor" />}
         </AccordionSection>
@@ -34,8 +60,8 @@ const SettingsPage = () => {
         <AccordionSection title="Sections" refreshMetadata={fetchMetadata}>
           {(refresh) => <ZoneList data={sections} refresh={() => { refresh(); fetchMetadata(); }} type="section" grades={grades} floors={floors} />}
         </AccordionSection>
-        <AccordionSection title="Speakers" refreshMetadata={fetchMetadata}>
-          {(refresh) => <SpeakerList refresh={() => { refresh(); fetchMetadata(); }} sections={sections} floors={floors} />}
+        <AccordionSection title="Bell Audio Library" refreshMetadata={fetchMetadata}>
+          {(refresh) => <BellAudioList refresh={() => { refresh(); fetchMetadata(); }} />}
         </AccordionSection>
       </div>
     </div>
@@ -70,23 +96,35 @@ const AccordionSection = ({ title, children, refreshMetadata }: any) => {
 
 const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
   const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState<any>({});
 
   const handleDelete = async (id: number) => {
+    if (!window.confirm(`Are you sure you want to delete this ${type}?`)) return;
     await fetch(`${API_BASE_URL}/zones/${type}s/${id}`, { method: 'DELETE' });
     refresh();
   };
 
   const handleSave = async (e: any) => {
     e.preventDefault();
-    await fetch(`${API_BASE_URL}/zones/${type}s`, {
-      method: 'POST',
+    const method = editingId ? 'PUT' : 'POST';
+    const url = editingId ? `${API_BASE_URL}/zones/${type}s/${editingId}` : `${API_BASE_URL}/zones/${type}s`;
+    
+    await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(formData)
     });
     setIsAdding(false);
+    setEditingId(null);
     setFormData({});
     refresh();
+  };
+
+  const startEdit = (item: any) => {
+    setEditingId(item.id);
+    setFormData(item);
+    setIsAdding(true);
   };
 
   return (
@@ -95,6 +133,7 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
         <thead>
           <tr style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
             <th style={{ padding: '8px' }}>Name / Info</th>
+            <th style={{ padding: '8px' }}>Multicast IP</th>
             <th style={{ padding: '8px' }}>Actions</th>
           </tr>
         </thead>
@@ -107,6 +146,10 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
                 {type === 'section' && `${item.section_label}`}
               </td>
               <td style={{ padding: '8px' }}>
+                <code>{item.multicast_ip || '-'}</code>
+              </td>
+              <td style={{ padding: '8px', display: 'flex', gap: '8px' }}>
+                <button className="btn-outline" onClick={() => startEdit(item)} style={{ padding: '4px 8px' }}>Edit</button>
                 <button className="btn-outline" onClick={() => handleDelete(item.id)} style={{ color: 'var(--danger)', padding: '4px 8px' }}>Delete</button>
               </td>
             </tr>
@@ -115,34 +158,40 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
       </table>
       
       {!isAdding ? (
-        <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Add {type}</button>
+        <button className="btn-primary" onClick={() => { setIsAdding(true); setEditingId(null); setFormData({}); }} style={{ marginTop: '16px' }}>+ Add {type}</button>
       ) : (
         <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '400px' }}>
+          <h4 style={{ margin: 0 }}>{editingId ? 'Edit' : 'Add New'} {type}</h4>
           {type === 'floor' && (
             <>
-              <input placeholder="Floor Name (e.g. Ground Floor)" onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-              <input type="number" placeholder="Floor Number" onChange={e => setFormData({ ...formData, floor_number: e.target.value })} required />
+              <input placeholder="Floor Name (e.g. Ground Floor)" value={formData.name || ''} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
+              <input type="number" placeholder="Floor Number" value={formData.floor_number || ''} onChange={e => setFormData({ ...formData, floor_number: e.target.value })} required />
+              <input placeholder="Multicast IP (e.g. 239.1.1.10)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
             </>
           )}
           {type === 'grade' && (
-            <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" onChange={e => setFormData({ ...formData, grade_number: e.target.value })} required />
+            <>
+              <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" value={formData.grade_number || ''} onChange={e => setFormData({ ...formData, grade_number: e.target.value })} required />
+              <input placeholder="Multicast IP (e.g. 239.1.1.20)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
+            </>
           )}
           {type === 'section' && (
              <>
-              <input placeholder="Section Label (e.g. A, B, Rose)" onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
-              <select onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
+              <input placeholder="Section Label (e.g. A, B, Rose)" value={formData.section_label || ''} onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
+              <select value={formData.grade_id || ''} onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
                 <option value="">Select Grade...</option>
                 {grades.map((g: any) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
               </select>
-              <select onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
+              <select value={formData.floor_id || ''} onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
                 <option value="">Select Floor...</option>
                 {floors.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
+              <input placeholder="Speaker IP (e.g. 192.168.1.100)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
              </>
           )}
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button type="submit" className="btn-primary">Save</button>
-            <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
+            <button type="submit" className="btn-primary">{editingId ? 'Update' : 'Save'}</button>
+            <button type="button" className="btn-outline" onClick={() => { setIsAdding(false); setEditingId(null); setFormData({}); }}>Cancel</button>
           </div>
         </form>
       )}
@@ -150,66 +199,64 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
   );
 };
 
-const SpeakerList = ({ refresh, sections, floors }: any) => {
-  const [data, setData] = useState<any[]>([]);
-  const [isAdding, setIsAdding] = useState(false);
-  const [formData, setFormData] = useState<any>({ rtp_port: 5004, location_type: 'classroom' });
 
-  const fetchSpeakers = async () => {
-    const res = await fetch(`${API_BASE_URL}/zones/speakers`);
-    setData(await res.json());
+const BellAudioList = ({ refresh }: any) => {
+  const [clips, setClips] = useState<any[]>([]);
+  const [isAdding, setIsAdding] = useState(false);
+  const [label, setLabel] = useState('');
+  
+  const fetchClips = async () => {
+    const res = await fetch(`${API_BASE_URL}/audio/clips`);
+    const allClips = await res.json();
+    setClips(allClips.filter((c: any) => c.clip_type === 'bell'));
   };
 
   useEffect(() => {
-    fetchSpeakers();
+    fetchClips();
   }, []);
 
-  const handleToggle = async (id: number) => {
-    await fetch(`${API_BASE_URL}/zones/speakers/${id}/toggle`, { method: 'PATCH' });
-    fetchSpeakers();
+  const handleUpload = async (file: File) => {
+    if (!label) {
+      alert('Please enter a label for the bell sound first.');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('audio', file);
+    formData.append('label', label);
+    formData.append('clip_type', 'bell');
+
+    await fetch(`${API_BASE_URL}/audio/upload`, {
+      method: 'POST',
+      body: formData
+    });
+    setLabel('');
+    setIsAdding(false);
+    fetchClips();
+    refresh();
   };
 
   const handleDelete = async (id: number) => {
-    await fetch(`${API_BASE_URL}/zones/speakers/${id}`, { method: 'DELETE' });
-    fetchSpeakers();
-  };
-
-  const handleSave = async (e: any) => {
-    e.preventDefault();
-    await fetch(`${API_BASE_URL}/zones/speakers`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData)
-    });
-    setIsAdding(false);
-    setFormData({ rtp_port: 5004, location_type: 'classroom' });
-    fetchSpeakers();
+    if (!confirm('Delete this bell sound?')) return;
+    await fetch(`${API_BASE_URL}/audio/clips/${id}`, { method: 'DELETE' });
+    fetchClips();
     refresh();
   };
 
   return (
     <div style={{ paddingTop: '20px' }}>
-       <table style={{ width: '100%', textAlign: 'left' }}>
+      <table style={{ width: '100%', textAlign: 'left' }}>
         <thead>
           <tr style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
             <th style={{ padding: '8px' }}>Label</th>
-            <th style={{ padding: '8px' }}>IP:Port</th>
-            <th style={{ padding: '8px' }}>Status</th>
             <th style={{ padding: '8px' }}>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {data.map((item: any) => (
+          {clips.map((item: any) => (
             <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '8px' }}>{item.label}</td>
-              <td style={{ padding: '8px' }}>{item.ip_address}:{item.rtp_port}</td>
               <td style={{ padding: '8px' }}>
-                <button className="btn-outline" onClick={() => handleToggle(item.id)} style={{ padding: '4px 8px' }}>
-                  {item.is_active ? '✅' : '❌'}
-                </button>
-              </td>
-              <td style={{ padding: '8px' }}>
-                 <button className="btn-outline" onClick={() => handleDelete(item.id)} style={{ color: 'var(--danger)', padding: '4px 8px' }}>Delete</button>
+                <button className="btn-outline" onClick={() => handleDelete(item.id)} style={{ color: 'var(--danger)', padding: '4px 8px' }}>Delete</button>
               </td>
             </tr>
           ))}
@@ -217,32 +264,16 @@ const SpeakerList = ({ refresh, sections, floors }: any) => {
       </table>
 
       {!isAdding ? (
-        <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Add Speaker</button>
+        <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Upload Bell Sound</button>
       ) : (
-        <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <input placeholder="Speaker Label (e.g. Room 101)" onChange={e => setFormData({ ...formData, label: e.target.value })} required />
-          <input placeholder="IP Address (e.g. 192.168.1.50)" onChange={e => setFormData({ ...formData, ip_address: e.target.value })} required />
-          <input type="number" placeholder="Port (Default 5004)" value={formData.rtp_port} onChange={e => setFormData({ ...formData, rtp_port: e.target.value })} />
-          <select onChange={e => setFormData({ ...formData, location_type: e.target.value })}>
-            <option value="classroom">Classroom</option>
-            <option value="corridor">Corridor</option>
-            <option value="office">Office</option>
-            <option value="hall">Hall</option>
-          </select>
-          <select onChange={e => setFormData({ ...formData, section_id: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">Select Section (Optional)...</option>
-            {sections.map((s: any) => <option key={s.id} value={s.id}>{s.section_label}</option>)}
-          </select>
-          <select onChange={e => setFormData({ ...formData, floor_id: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">Select Floor (Optional)...</option>
-            {floors.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
-          <button type="submit" className="btn-primary">Save Speaker</button>
+        <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '300px' }}>
+          <input placeholder="Bell Label (e.g. Period Start)" value={label} onChange={e => setLabel(e.target.value)} required />
+          <input type="file" accept=".wav,.mp3" onChange={e => e.target.files?.[0] && handleUpload(e.target.files[0])} />
           <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
-        </form>
+        </div>
       )}
     </div>
   );
-}
+};
 
 export default SettingsPage;

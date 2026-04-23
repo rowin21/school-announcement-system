@@ -1,6 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { IncomingMessage, Server } from 'http';
-import { resolveTargetSpeakers, startLiveRTPStream } from '../services/rtp.service';
+import { resolveTargetSpeakers, startLiveRTPStream, resolveMulticastTargets } from '../services/rtp.service';
 import { ChildProcess } from 'child_process';
 import url from 'url';
 
@@ -47,27 +47,41 @@ export function initWebSocket(server: Server): void {
           const { targetType, targetIds } = header;
           console.log(`🔍 Resolving targets: ${targetType} (IDs: ${targetIds})`);
 
+          const multicastTargets = await resolveMulticastTargets(targetType, targetIds || []);
           const speakers = await resolveTargetSpeakers(targetType, targetIds || []);
-          console.log(`🔊 Target resolved: ${speakers.length} speakers found.`);
 
-          ffmpegProcesses = speakers.map(spk => {
-            console.log(`🚀 Starting RTP stream to ${spk.ip_address}:${spk.rtp_port}`);
-            const proc = startLiveRTPStream(spk.ip_address, spk.rtp_port);
-            
-            proc.on('error', (err: any) => {
-              if (err.code === 'ENOENT') {
-                console.error(`❌ CRITICAL: ffmpeg not found! Please install ffmpeg and add it to your PATH.`);
-                ws.send(JSON.stringify({ error: 'FFmpeg not installed on server.' }));
-              } else {
+          if (multicastTargets.length > 0) {
+            console.log(`📡 Using MULTICAST for live audio: ${multicastTargets.length} groups`);
+            ffmpegProcesses = multicastTargets.map(target => {
+              console.log(`🚀 Starting multicast RTP stream to ${target.multicast_ip}:${target.rtp_port}`);
+              const proc = startLiveRTPStream(target.multicast_ip, target.rtp_port);
+              
+              proc.on('error', (err: any) => {
                 console.error(`❌ ffmpeg process error: ${err.message}`);
-              }
+              });
+              return proc;
             });
+          } else {
+            console.log(`🔊 Using UNICAST for live audio: ${speakers.length} speakers`);
+            ffmpegProcesses = speakers.map(spk => {
+              console.log(`🚀 Starting RTP stream to ${spk.ip_address}:${spk.rtp_port}`);
+              const proc = startLiveRTPStream(spk.ip_address, spk.rtp_port);
+              
+              proc.on('error', (err: any) => {
+                if (err.code === 'ENOENT') {
+                  console.error(`❌ CRITICAL: ffmpeg not found!`);
+                  ws.send(JSON.stringify({ error: 'FFmpeg not installed on server.' }));
+                } else {
+                  console.error(`❌ ffmpeg process error: ${err.message}`);
+                }
+              });
 
-            return proc;
-          });
+              return proc;
+            });
+          }
 
           headerReceived = true;
-          ws.send(JSON.stringify({ status: 'streaming', speakerCount: speakers.length }));
+          ws.send(JSON.stringify({ status: 'streaming', speakerCount: speakers.length, multicastCount: multicastTargets.length }));
         } catch (err: any) {
           console.error('❌ WebSocket Header Error:', err.message);
           ws.send(JSON.stringify({ error: 'Invalid header', details: err.message }));
@@ -105,13 +119,23 @@ export function initWebSocket(server: Server): void {
   emergencyWss.on('connection', async (ws: WebSocket, req: IncomingMessage) => {
     console.log(`🚨 EMERGENCY connection from ${req.socket.remoteAddress}`);
 
+    const multicastTargets = await resolveMulticastTargets('school', []);
     const speakers = await resolveTargetSpeakers('school', []);
-    console.log(`🔊 Emergency targeting all ${speakers.length} active speakers`);
+    
+    let ffmpegProcesses: ChildProcess[] = [];
 
-    const ffmpegProcesses = speakers.map(spk => {
-      console.log(`🚀 Emergency RTP to ${spk.ip_address}:${spk.rtp_port}`);
-      return startLiveRTPStream(spk.ip_address, spk.rtp_port);
-    });
+    if (multicastTargets.length > 0) {
+      console.log(`🚨 Emergency using MULTICAST: ${multicastTargets[0].multicast_ip}`);
+      ffmpegProcesses = multicastTargets.map(target => {
+        return startLiveRTPStream(target.multicast_ip, target.rtp_port);
+      });
+    } else {
+      console.log(`🔊 Emergency using UNICAST: ${speakers.length} speakers`);
+      ffmpegProcesses = speakers.map(spk => {
+        console.log(`🚀 Emergency RTP to ${spk.ip_address}:${spk.rtp_port}`);
+        return startLiveRTPStream(spk.ip_address, spk.rtp_port);
+      });
+    }
 
     ws.on('message', (data: Buffer) => {
       if (Buffer.isBuffer(data)) {

@@ -12,6 +12,7 @@ router.delete('/floors/:id', zoneController.deleteFloor);
 // Grades
 router.get('/grades', zoneController.getGrades);
 router.post('/grades', zoneController.createGrade);
+router.put('/grades/:id', zoneController.updateGrade);
 router.delete('/grades/:id', zoneController.deleteGrade);
 
 // Sections

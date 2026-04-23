@@ -22,8 +22,19 @@ export async function initScheduler() {
       'SELECT * FROM bell_schedules WHERE is_active = 1'
     );
     
-    rows.forEach((row) => {
-      scheduleBell(row as BellJob);
+    rows.forEach((row: any) => {
+      const bell: BellJob = {
+        id: row.id,
+        name: row.name,
+        time: row.time || row.ring_time,
+        days: Array.isArray(row.days) 
+          ? row.days 
+          : (row.days || row.days_of_week || '').toString().split(',').map(Number),
+        scope: row.scope,
+        scope_id: row.scope_id,
+        audio_clip_id: row.audio_clip_id
+      };
+      scheduleBell(bell);
     });
     
     console.log(`⏰ Scheduler initialized: ${rows.length} bells scheduled`);
@@ -38,10 +49,12 @@ function scheduleBell(bell: BellJob) {
 
   const [hours, minutes] = bell.time.split(':');
   // Days mapping: node-cron uses 0-6 (Sunday-Saturday)
-  // Ensure bell.days is an array
-  const daysStr = Array.isArray(bell.days) ? bell.days.join(',') : bell.days;
+  // Ensure bell.days is an array and not empty
+  const daysStr = (Array.isArray(bell.days) && bell.days.length > 0) 
+    ? bell.days.join(',') 
+    : '*'; // Default to every day if empty, or you could skip scheduling
   
-  const cronExpression = `${minutes} ${hours} * * ${daysStr}`;
+  const cronExpression = `${Number(minutes)} ${Number(hours)} * * ${daysStr}`;
 
   const job = cron.schedule(cronExpression, async () => {
     console.log(`🔔 Ringing bell: ${bell.name}`);
@@ -79,7 +92,19 @@ export async function reloadJob(bellId: number) {
     );
 
     if (rows.length > 0) {
-      scheduleBell(rows[0] as BellJob);
+      const row: any = rows[0];
+      const bell: BellJob = {
+        id: row.id,
+        name: row.name,
+        time: row.time || row.ring_time,
+        days: Array.isArray(row.days) 
+          ? row.days 
+          : (row.days || row.days_of_week || '').toString().split(',').map(Number),
+        scope: row.scope,
+        scope_id: row.scope_id,
+        audio_clip_id: row.audio_clip_id
+      };
+      scheduleBell(bell);
     } else {
       removeJob(bellId);
     }

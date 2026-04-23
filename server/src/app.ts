@@ -19,12 +19,14 @@ import audioRoutes from './routes/audio.routes';
 import announcementRoutes from './routes/announcement.routes';
 import bellRoutes from './routes/bell.routes';
 import emergencyRoutes from './routes/emergency.routes';
+import settingsRoutes from './routes/settings.routes';
 
 app.use('/api/zones', zoneRoutes);
 app.use('/api/audio', audioRoutes);
 app.use('/api/announcements', announcementRoutes);
 app.use('/api/bells', bellRoutes);
 app.use('/api/emergency', emergencyRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // Global error handler
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
