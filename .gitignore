@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+storage/audio/recordings/*.wav
+storage/audio/recordings/*.mp3
+storage/audio/emergency/*.wav
+storage/audio/emergency/*.mp3
+*.log
+.DS_Store
