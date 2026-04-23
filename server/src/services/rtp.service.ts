@@ -109,9 +109,10 @@ export async function dispatchAudio(
     };
   });
 
-  // Insert logs
   const logValues = dispatchResults.map(r => [announcementId, r.speaker_id, r.status, new Date(), r.error]);
-  if (logValues.length > 0) {
+
+  // Insert logs if it's a real announcement
+  if (announcementId > 0 && logValues.length > 0) {
     await pool.query(
       'INSERT INTO announcement_logs (announcement_id, speaker_id, delivery_status, delivered_at, error_msg) VALUES ?',
       [logValues]
