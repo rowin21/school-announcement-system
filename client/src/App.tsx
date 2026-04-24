@@ -1,61 +1,37 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import EmergencyPage from './pages/EmergencyPage';
+import EditEmergencyPage from './pages/EditEmergencyPage';
 import DashboardPage from './pages/DashboardPage';
 import BellsPage from './pages/BellsPage';
 import SettingsPage from './pages/SettingsPage';
-import './styles/globals.css';
-
-const Sidebar = () => (
-  <aside style={{
-    width: 'var(--sidebar-width)',
-    height: '100vh',
-    position: 'fixed',
-    left: 0,
-    top: 0,
-    backgroundColor: 'var(--surface)',
-    borderRight: '1px solid var(--border)',
-    display: 'flex',
-    flexDirection: 'column',
-    padding: '24px 0'
-  }}>
-    <h1 style={{ padding: '0 24px', marginBottom: '32px', color: 'var(--primary)' }}>PA System</h1>
-    <nav style={{ display: 'flex', flexDirection: 'column' }}>
-      <SidebarLink to="/" label="Emergency" />
-      <SidebarLink to="/dashboard" label="Dashboard" />
-      <SidebarLink to="/bells" label="Bell Schedules" />
-      <SidebarLink to="/settings" label="Settings" />
-    </nav>
-  </aside>
-);
-
-const SidebarLink = ({ to, label }: { to: string, label: string }) => (
-  <NavLink 
-    to={to} 
-    style={({ isActive }) => ({
-      padding: '12px 24px',
-      textDecoration: 'none',
-      color: isActive ? 'var(--primary)' : 'var(--text-secondary)',
-      backgroundColor: isActive ? '#eff6ff' : 'transparent',
-      fontWeight: isActive ? '600' : '400',
-      borderLeft: isActive ? '4px solid var(--primary)' : '4px solid transparent'
-    })}
-  >
-    {label}
-  </NavLink>
-);
+import Header from './components/Header';
+import './index.css';
 
 const Layout = ({ children }: { children: React.ReactNode }) => (
-  <div style={{ display: 'flex' }}>
-    <Sidebar />
-    <main style={{ 
-      marginLeft: 'var(--sidebar-width)', 
-      width: 'calc(100% - var(--sidebar-width))',
-      padding: '40px',
-      minHeight: '100vh'
-    }}>
+  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col font-sans selection:bg-primary/20">
+    <Header />
+    <main className="flex-1 w-full container mx-auto px-4 py-6 md:py-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {children}
     </main>
+    <footer className="border-t bg-white dark:bg-slate-950 py-8">
+      <div className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="flex flex-col items-center md:items-start gap-1">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            School Announcement System
+          </p>
+          <p className="text-xs text-muted-foreground">
+            &copy; {new Date().getFullYear()} All rights reserved.
+          </p>
+        </div>
+        <div className="flex items-center gap-6 text-sm font-medium text-muted-foreground">
+          <span className="flex items-center gap-2 px-3 py-1 bg-green-500/10 text-green-600 rounded-full text-xs">
+            <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+            System Online
+          </span>
+        </div>
+      </div>
+    </footer>
   </div>
 );
 
@@ -65,6 +41,7 @@ function App() {
       <Layout>
         <Routes>
           <Route path="/" element={<EmergencyPage />} />
+          <Route path="/emergency/edit/:id" element={<EditEmergencyPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/bells" element={<BellsPage />} />
           <Route path="/settings" element={<SettingsPage />} />

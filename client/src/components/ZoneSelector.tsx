@@ -1,14 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { API_BASE_URL } from '../config';
+import type { Floor, Grade, Section } from '../types';
+import { cn } from "@/lib/utils";
+import { 
+  School, 
+  Layers, 
+  GraduationCap, 
+  LayoutGrid,
+  CheckCircle2,
+  ChevronRight
+} from "lucide-react";
 
 interface ZoneSelectorProps {
   onSelectionChange: (selection: { targetType: string, targetIds: number[] }) => void;
 }
 
 const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
-  const [floors, setFloors] = useState<any[]>([]);
-  const [grades, setGrades] = useState<any[]>([]);
-  const [sections, setSections] = useState<any[]>([]);
+  const [floors, setFloors] = useState<Floor[]>([]);
+  const [grades, setGrades] = useState<Grade[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   
   const [activeTab, setActiveTab] = useState<'school' | 'floor' | 'grade' | 'section'>('school');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -19,7 +29,7 @@ const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
 
   useEffect(() => {
     onSelectionChange({ targetType: activeTab, targetIds: selectedIds });
-  }, [activeTab, selectedIds]);
+  }, [activeTab, selectedIds, onSelectionChange]);
 
   const fetchData = async () => {
     try {
@@ -38,7 +48,7 @@ const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
 
   const toggleTab = (tab: typeof activeTab) => {
     setActiveTab(tab);
-    setSelectedIds([]); // Clear selection when switching tabs for simplicity
+    setSelectedIds([]);
   };
 
   const toggleId = (id: number) => {
@@ -46,98 +56,90 @@ const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
   };
 
   return (
-    <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: '0', overflow: 'hidden' }}>
-      <div style={{ padding: '20px', borderBottom: '1px solid var(--border)' }}>
-        <h3 className="heading-s" style={{ margin: 0 }}>Target Zones</h3>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>Select where to broadcast</p>
+    <div className="bg-white dark:bg-slate-900 rounded-[2rem] md:rounded-[2.5rem] border shadow-sm overflow-hidden flex flex-col h-full min-h-[400px] lg:min-h-[500px]">
+      <div className="p-4 md:p-6 border-b space-y-1">
+        <h3 className="text-lg md:text-xl font-black tracking-tight flex items-center gap-2">
+          <Layers className="h-4 w-4 md:h-5 md:w-5 text-indigo-600" />
+          Broadcast Scope
+        </h3>
+        <p className="text-[9px] md:text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Select Target Destinations</p>
       </div>
       
-      <div style={{ display: 'flex', background: 'var(--bg-secondary)', padding: '4px' }}>
-        <TabItem active={activeTab === 'school'} onClick={() => toggleTab('school')} label="School" />
-        <TabItem active={activeTab === 'floor'} onClick={() => toggleTab('floor')} label="Floors" />
-        <TabItem active={activeTab === 'grade'} onClick={() => toggleTab('grade')} label="Grades" />
-        <TabItem active={activeTab === 'section'} onClick={() => toggleTab('section')} label="Sections" />
+      <div className="flex p-1 bg-slate-100 dark:bg-slate-800/50 m-2 md:m-4 rounded-xl md:rounded-2xl gap-1">
+        <TabItem active={activeTab === 'school'} onClick={() => toggleTab('school')} label="Global" icon={<School className="h-3.5 w-3.5" />} />
+        <TabItem active={activeTab === 'floor'} onClick={() => toggleTab('floor')} label="Floors" icon={<Layers className="h-3.5 w-3.5" />} />
+        <TabItem active={activeTab === 'grade'} onClick={() => toggleTab('grade')} label="Grades" icon={<GraduationCap className="h-3.5 w-3.5" />} />
+        <TabItem active={activeTab === 'section'} onClick={() => toggleTab('section')} label="Sections" icon={<LayoutGrid className="h-3.5 w-3.5" />} />
       </div>
 
-      <div style={{ flex: 1, padding: '20px', overflowY: 'auto' }}>
+      <div className="flex-1 p-4 md:p-6 overflow-y-auto space-y-4 custom-scrollbar">
         {activeTab === 'school' && (
           <div 
             onClick={() => setSelectedIds([])}
-            style={{ 
-              height: '100px', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              border: '2px solid var(--primary)', 
-              borderRadius: '12px',
-              background: 'rgba(59, 130, 246, 0.05)',
-              cursor: 'pointer',
-              flexDirection: 'column',
-              gap: '8px'
-            }}
+            className="group relative h-32 md:h-40 flex flex-col items-center justify-center border-2 border-indigo-600/20 bg-indigo-50/30 dark:bg-indigo-950/20 rounded-2xl md:rounded-3xl cursor-pointer hover:border-indigo-600 transition-all duration-300"
           >
-            <span style={{ fontSize: '24px' }}>🏢</span>
-            <span style={{ fontWeight: '700', color: 'var(--primary)' }}>Entire School Selected</span>
+            <div className="absolute inset-0 bg-indigo-600/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-3xl" />
+            <School className="h-10 w-10 text-indigo-600 mb-3 group-hover:scale-110 transition-transform" />
+            <span className="font-black text-sm text-indigo-900 dark:text-indigo-100 tracking-tight">Full Campus Active</span>
+            <div className="mt-2 px-3 py-1 bg-indigo-600 text-white text-[9px] font-black rounded-full uppercase">Maximum Reach</div>
           </div>
         )}
 
         {activeTab === 'floor' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
+          <div className="grid grid-cols-1 gap-3">
             {floors.map(f => (
               <SelectableCard 
                 key={f.id} 
                 selected={selectedIds.includes(f.id)} 
                 onClick={() => toggleId(f.id)}
-                icon="🏢"
+                icon={<Layers className="h-4 w-4" />}
                 title={f.name}
-                subtitle={`Level ${f.floor_number}`}
+                subtitle="All speakers on level"
               />
             ))}
           </div>
         )}
 
         {activeTab === 'grade' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="grid grid-cols-2 gap-3">
             {grades.map(g => (
               <SelectableCard 
                 key={g.id} 
                 selected={selectedIds.includes(g.id)} 
                 onClick={() => toggleId(g.id)}
-                icon="🎓"
-                title={`Grade ${g.grade_number}`}
-                subtitle=""
+                icon={<GraduationCap className="h-4 w-4" />}
+                title={`G-${g.grade_number}`}
+                subtitle="Academic"
               />
             ))}
           </div>
         )}
 
         {activeTab === 'section' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          <div className="space-y-6">
             {floors.map(f => (
-              <div key={f.id}>
-                <p style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.05em' }}>
-                  {f.name}
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div key={f.id} className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                  <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em]">
+                    {f.name}
+                  </span>
+                  <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   {sections.filter(s => s.floor_id === f.id).map(s => (
-                    <div 
+                    <button 
                       key={s.id}
                       onClick={() => toggleId(s.id)}
-                      style={{
-                        padding: '10px',
-                        borderRadius: '8px',
-                        border: '1px solid',
-                        borderColor: selectedIds.includes(s.id) ? 'var(--primary)' : 'var(--border)',
-                        background: selectedIds.includes(s.id) ? 'rgba(59, 130, 246, 0.05)' : 'white',
-                        cursor: 'pointer',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        textAlign: 'center',
-                        transition: 'all 0.2s ease'
-                      }}
+                      className={cn(
+                        "p-3 rounded-xl border text-[11px] font-black uppercase tracking-tighter transition-all duration-300",
+                        selectedIds.includes(s.id) 
+                          ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none" 
+                          : "bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 hover:border-indigo-600/50"
+                      )}
                     >
                       {s.section_label}
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -146,59 +148,61 @@ const ZoneSelector: React.FC<ZoneSelectorProps> = ({ onSelectionChange }) => {
         )}
       </div>
 
-      <div style={{ padding: '15px 20px', borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)', fontSize: '12px' }}>
-        <span style={{ fontWeight: '600' }}>Selection:</span> {activeTab === 'school' ? 'All Areas' : `${selectedIds.length} ${activeTab}${selectedIds.length !== 1 ? 's' : ''} selected`}
+      <div className="p-4 md:p-6 bg-slate-50 dark:bg-slate-900/50 border-t flex items-center justify-between">
+        <div className="flex flex-col">
+          <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Selected Vector</span>
+          <span className="text-sm font-black text-indigo-600">
+            {activeTab === 'school' ? 'GLOBAL RELAY' : `${selectedIds.length} TARGET UNITS`}
+          </span>
+        </div>
+        <div className="h-8 w-8 rounded-full bg-indigo-600 flex items-center justify-center text-white shadow-lg">
+          <ChevronRight className="h-4 w-4" />
+        </div>
       </div>
     </div>
   );
 };
 
-const TabItem = ({ active, onClick, label }: any) => (
-  <div 
+const TabItem = ({ active, onClick, label, icon }: { active: boolean, onClick: () => void, label: string, icon: React.ReactNode }) => (
+  <button 
     onClick={onClick}
-    style={{
-      flex: 1,
-      padding: '8px 0',
-      textAlign: 'center',
-      fontSize: '13px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      borderRadius: '6px',
-      background: active ? 'white' : 'transparent',
-      boxShadow: active ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
-      color: active ? 'var(--primary)' : 'var(--text-secondary)',
-      transition: 'all 0.2s ease'
-    }}
+    className={cn(
+      "flex-1 py-2 px-1 flex items-center justify-center gap-1.5 rounded-xl text-[10px] font-black transition-all duration-300 uppercase tracking-tighter",
+      active 
+        ? "bg-white dark:bg-slate-700 text-indigo-600 shadow-sm" 
+        : "text-muted-foreground hover:text-indigo-600"
+    )}
   >
+    {icon}
     {label}
-  </div>
+  </button>
 );
 
-const SelectableCard = ({ selected, onClick, icon, title, subtitle }: any) => (
+const SelectableCard = ({ selected, onClick, icon, title, subtitle }: { selected: boolean, onClick: () => void, icon: React.ReactNode, title: string, subtitle: string }) => (
   <div 
     onClick={onClick}
-    style={{
-      padding: '12px 16px',
-      borderRadius: '12px',
-      border: '2px solid',
-      borderColor: selected ? 'var(--primary)' : 'var(--border)',
-      background: selected ? 'rgba(59, 130, 246, 0.05)' : 'white',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '12px',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease',
-      transform: selected ? 'scale(0.98)' : 'scale(1)'
-    }}
+    className={cn(
+      "p-4 rounded-2xl border-2 transition-all duration-300 cursor-pointer flex items-center gap-3 relative overflow-hidden group",
+      selected 
+        ? "bg-indigo-50 border-indigo-600 dark:bg-indigo-950/20" 
+        : "bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 hover:border-indigo-600/50"
+    )}
   >
-    <div style={{ fontSize: '20px', background: selected ? 'var(--primary)' : 'var(--bg-secondary)', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '10px', color: selected ? 'white' : 'inherit' }}>
+    <div className={cn(
+      "h-10 w-10 rounded-xl flex items-center justify-center transition-all",
+      selected ? "bg-indigo-600 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-400 group-hover:text-indigo-600"
+    )}>
       {icon}
     </div>
-    <div style={{ flex: 1 }}>
-      <div style={{ fontWeight: '700', fontSize: '15px', color: selected ? 'var(--primary)' : 'inherit' }}>{title}</div>
-      {subtitle && <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{subtitle}</div>}
+    <div className="flex-1">
+      <div className={cn("text-sm font-black tracking-tight", selected ? "text-indigo-900 dark:text-indigo-100" : "text-slate-700 dark:text-slate-200")}>
+        {title}
+      </div>
+      <div className="text-[10px] font-bold text-muted-foreground leading-none">{subtitle}</div>
     </div>
-    {selected && <div style={{ color: 'var(--primary)' }}>✓</div>}
+    {selected && (
+      <CheckCircle2 className="h-4 w-4 text-indigo-600 absolute top-2 right-2 animate-in zoom-in duration-300" />
+    )}
   </div>
 );
 

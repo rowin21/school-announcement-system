@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../config';
+import type { Floor, Grade, Section, SystemSettings, AudioClip } from '../types';
 
 const SettingsPage = () => {
-  const [floors, setFloors] = useState<any[]>([]);
-  const [grades, setGrades] = useState<any[]>([]);
-  const [sections, setSections] = useState<any[]>([]);
-  const [settings, setSettings] = useState<any>({});
+  const [floors, setFloors] = useState<Floor[]>([]);
+  const [grades, setGrades] = useState<Grade[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [settings, setSettings] = useState<SystemSettings>({ school_name: '', timezone: '' });
 
-  const fetchMetadata = async () => {
+  const fetchMetadata = useCallback(async () => {
     const [f, g, s, st] = await Promise.all([
       fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
       fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
@@ -18,7 +19,7 @@ const SettingsPage = () => {
     setGrades(g);
     setSections(s);
     setSettings(st);
-  };
+  }, []);
 
   const updateSetting = async (key: string, value: string) => {
     await fetch(`${API_BASE_URL}/settings/${key}`, {
@@ -30,8 +31,8 @@ const SettingsPage = () => {
   };
 
   useEffect(() => {
-    fetchMetadata();
-  }, []);
+    Promise.resolve().then(() => fetchMetadata());
+  }, [fetchMetadata]);
 
   return (
     <div>
@@ -68,9 +69,14 @@ const SettingsPage = () => {
   );
 };
 
-const AccordionSection = ({ title, children, refreshMetadata }: any) => {
+interface AccordionSectionProps {
+  title: string;
+  children: (refresh: () => Promise<void>) => React.ReactNode;
+  refreshMetadata: () => Promise<void>;
+}
+
+const AccordionSection = ({ title, children, refreshMetadata }: AccordionSectionProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [localData, setLocalData] = useState<any[]>([]);
 
   const refresh = async () => {
     await refreshMetadata();
@@ -94,10 +100,18 @@ const AccordionSection = ({ title, children, refreshMetadata }: any) => {
   );
 };
 
-const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
+interface ZoneListProps {
+  data: (Floor | Grade | Section | unknown)[];
+  refresh: () => void;
+  type: 'floor' | 'grade' | 'section';
+  grades?: Grade[];
+  floors?: Floor[];
+}
+
+const ZoneList = ({ data, refresh, type, grades, floors }: ZoneListProps) => {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState<any>({});
+  const [formData, setFormData] = useState<Record<string, unknown>>({});
 
   const handleDelete = async (id: number) => {
     if (!window.confirm(`Are you sure you want to delete this ${type}?`)) return;
@@ -105,7 +119,7 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
     refresh();
   };
 
-  const handleSave = async (e: any) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const method = editingId ? 'PUT' : 'POST';
     const url = editingId ? `${API_BASE_URL}/zones/${type}s/${editingId}` : `${API_BASE_URL}/zones/${type}s`;
@@ -121,7 +135,7 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
     refresh();
   };
 
-  const startEdit = (item: any) => {
+  const startEdit = (item: Floor | Grade | Section) => {
     setEditingId(item.id);
     setFormData(item);
     setIsAdding(true);
@@ -138,7 +152,7 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
           </tr>
         </thead>
         <tbody>
-          {data.map((item: any) => (
+          {data.map((item) => (
             <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '8px' }}>
                 {type === 'floor' && `${item.name} (Lvl ${item.floor_number})`}
@@ -180,11 +194,11 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
               <input placeholder="Section Label (e.g. A, B, Rose)" value={formData.section_label || ''} onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
               <select value={formData.grade_id || ''} onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
                 <option value="">Select Grade...</option>
-                {grades.map((g: any) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
+                {grades && grades.map((g: Grade) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
               </select>
               <select value={formData.floor_id || ''} onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
                 <option value="">Select Floor...</option>
-                {floors.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {floors && floors.map((f: Floor) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
               <input placeholder="Speaker IP (e.g. 192.168.1.100)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
              </>
@@ -200,15 +214,19 @@ const ZoneList = ({ data, refresh, type, grades, floors }: any) => {
 };
 
 
-const BellAudioList = ({ refresh }: any) => {
-  const [clips, setClips] = useState<any[]>([]);
+interface BellAudioListProps {
+  refresh: () => void;
+}
+
+const BellAudioList = ({ refresh }: BellAudioListProps) => {
+  const [clips, setClips] = useState<AudioClip[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [label, setLabel] = useState('');
   
   const fetchClips = async () => {
     const res = await fetch(`${API_BASE_URL}/audio/clips`);
     const allClips = await res.json();
-    setClips(allClips.filter((c: any) => c.clip_type === 'bell'));
+    setClips(allClips.filter((c: AudioClip) => c.clip_type === 'bell'));
   };
 
   useEffect(() => {
@@ -252,7 +270,7 @@ const BellAudioList = ({ refresh }: any) => {
           </tr>
         </thead>
         <tbody>
-          {clips.map((item: any) => (
+          {clips.map((item) => (
             <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '8px' }}>{item.label}</td>
               <td style={{ padding: '8px' }}>
