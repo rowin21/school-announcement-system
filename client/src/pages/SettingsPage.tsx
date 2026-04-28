@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import type { Floor, Grade, Section, SystemSettings, AudioClip } from '../types';
@@ -14,6 +15,7 @@ import {
   Plus,
   Server,
   X,
+  Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,7 +37,13 @@ const SettingsPage = () => {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [settings, setSettings] = useState<SystemSettings>({ school_name: '', timezone: '' });
+  const [initialSettings, setInitialSettings] = useState<SystemSettings>({ school_name: '', timezone: '' });
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    return localStorage.getItem('aura_settings_tab') || 'floors';
+  });
 
   const fetchMetadata = useCallback(async () => {
     try {
@@ -49,8 +57,11 @@ const SettingsPage = () => {
       setGrades(g);
       setSections(s);
       setSettings(st);
+      setInitialSettings(st);
     } catch (err: unknown) {
       console.error('Failed to fetch settings:', err);
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
@@ -72,11 +83,59 @@ const SettingsPage = () => {
   };
 
   useEffect(() => {
+    localStorage.setItem('aura_settings_tab', activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
     const init = async () => {
       await fetchMetadata();
     };
     init();
   }, [fetchMetadata]);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-10 animate-in fade-in duration-500 max-w-6xl mx-auto">
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-5 w-96 rounded-lg" />
+        </div>
+
+        <div className="flex flex-col gap-8">
+          <Card className="border-2 shadow-xl rounded-3xl overflow-hidden p-8 space-y-6">
+            <Skeleton className="h-6 w-32 rounded-lg" />
+            <div className="flex gap-4 items-end">
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3 w-24 rounded" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+              <Skeleton className="h-12 w-32 rounded-xl" />
+            </div>
+          </Card>
+
+          <Card className="border-2 shadow-2xl rounded-3xl overflow-hidden">
+             <div className="bg-slate-50 border-b p-6 flex gap-8">
+               <Skeleton className="h-4 w-20" />
+               <Skeleton className="h-4 w-20" />
+               <Skeleton className="h-4 w-20" />
+               <Skeleton className="h-4 w-20" />
+             </div>
+             <div className="p-8 space-y-6">
+               <div className="flex justify-between">
+                 <Skeleton className="h-6 w-24" />
+                 <Skeleton className="h-10 w-32 rounded-xl" />
+               </div>
+               <div className="space-y-4">
+                 {[1, 2, 3, 4, 5].map(i => (
+                   <Skeleton key={i} className="h-16 w-full rounded-2xl" />
+                 ))}
+               </div>
+             </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-10 animate-in fade-in duration-500 max-w-6xl mx-auto">
@@ -111,9 +170,9 @@ const SettingsPage = () => {
                 />
               </div>
               <Button 
-                disabled={isUpdating}
+                disabled={isUpdating || settings.school_multicast_ip === initialSettings.school_multicast_ip}
                 onClick={() => updateSetting('school_multicast_ip', settings.school_multicast_ip as string)}
-                className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-100 font-bold"
+                className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-100 font-bold disabled:opacity-50 disabled:shadow-none"
               >
                 <Save className="h-4 w-4 mr-2" />
                 Update Settings
@@ -123,9 +182,9 @@ const SettingsPage = () => {
         </Card>
 
         <Card className="border-2 shadow-2xl rounded-3xl overflow-hidden">
-          <Tabs defaultValue="floors" className="w-full">
-            <CardHeader className="bg-slate-50 dark:bg-slate-900/50 border-b p-0">
-              <TabsList className="w-full justify-start rounded-none bg-transparent p-0 h-auto border-b">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <CardHeader className="bg-slate-50 dark:bg-slate-900/50 border-b p-0 flex flex-row items-center justify-between pr-6">
+              <TabsList className="flex-1 justify-start rounded-none bg-transparent p-0 h-auto border-b-0">
                 <TabsTrigger value="floors" className="px-8 py-6 rounded-none data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:border-b-4 data-[state=active]:border-indigo-600 font-black text-xs uppercase tracking-widest">
                   <Layers className="h-4 w-4 mr-2" />
                   Floors
@@ -143,16 +202,27 @@ const SettingsPage = () => {
                   Audio
                 </TabsTrigger>
               </TabsList>
+              {activeTab !== 'audio' && (
+                <div className="relative w-72 hidden md:block">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <Input 
+                    placeholder={`Search ${activeTab}...`} 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 h-10 rounded-xl border-2 bg-white"
+                  />
+                </div>
+              )}
             </CardHeader>
             <CardContent className="p-0">
               <TabsContent value="floors" className="m-0 focus-visible:ring-0">
-                <ZoneList data={floors} refresh={fetchMetadata} type="floor" />
+                <ZoneList data={floors.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))} refresh={fetchMetadata} type="floor" />
               </TabsContent>
               <TabsContent value="grades" className="m-0 focus-visible:ring-0">
-                <ZoneList data={grades} refresh={fetchMetadata} type="grade" />
+                <ZoneList data={grades.filter(g => g.grade_number.toString().includes(searchQuery))} refresh={fetchMetadata} type="grade" />
               </TabsContent>
               <TabsContent value="sections" className="m-0 focus-visible:ring-0">
-                <ZoneList data={sections} refresh={fetchMetadata} type="section" grades={grades} floors={floors} />
+                <ZoneList data={sections.filter(s => s.section_label.toLowerCase().includes(searchQuery.toLowerCase()))} refresh={fetchMetadata} type="section" grades={grades} floors={floors} />
               </TabsContent>
               <TabsContent value="audio" className="m-0 focus-visible:ring-0">
                 <BellAudioList refresh={fetchMetadata} />
