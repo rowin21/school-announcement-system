@@ -12,6 +12,17 @@ export const getFloors = async (_req: Request, res: Response) => {
   }
 };
 
+export const getFloor = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM floors WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err: unknown) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+};
+
 export const createFloor = async (req: Request, res: Response) => {
   const { name, floor_number, multicast_ip } = req.body;
   try {
@@ -59,6 +70,17 @@ export const getGrades = async (_req: Request, res: Response) => {
     res.json(rows);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+export const getGrade = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM grades WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err: unknown) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
 };
 
@@ -136,6 +158,17 @@ export const getSectionsByGrade = async (req: Request, res: Response) => {
     res.json(rows);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+export const getSection = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT * FROM sections WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err: unknown) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
 };
 

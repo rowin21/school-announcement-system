@@ -7,6 +7,12 @@ import BellsPage from './pages/BellsPage';
 import EditBellPage from './pages/EditBellPage';
 import NewBellPage from './pages/NewBellPage';
 import SettingsPage from './pages/SettingsPage';
+import EditFloorPage from './pages/EditFloorPage';
+import NewFloorPage from './pages/NewFloorPage';
+import EditGradePage from './pages/EditGradePage';
+import NewGradePage from './pages/NewGradePage';
+import EditSectionPage from './pages/EditSectionPage';
+import NewSectionPage from './pages/NewSectionPage';
 import Header from './components/Header';
 import './index.css';
 
@@ -49,6 +55,12 @@ function App() {
           <Route path="/bells/new" element={<NewBellPage />} />
           <Route path="/bells/edit/:id" element={<EditBellPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/floors/new" element={<NewFloorPage />} />
+          <Route path="/settings/floors/edit/:id" element={<EditFloorPage />} />
+          <Route path="/settings/grades/new" element={<NewGradePage />} />
+          <Route path="/settings/grades/edit/:id" element={<EditGradePage />} />
+          <Route path="/settings/sections/new" element={<NewSectionPage />} />
+          <Route path="/settings/sections/edit/:id" element={<EditSectionPage />} />
         </Routes>
       </Layout>
     </BrowserRouter>

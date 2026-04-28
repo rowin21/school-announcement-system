@@ -16,11 +16,14 @@ export interface Zone {
 export interface Floor {
   id: number;
   name: string;
+  floor_number: number;
+  multicast_ip?: string;
 }
 
 export interface Grade {
   id: number;
   grade_number: number;
+  multicast_ip?: string;
 }
 
 export interface Section {
@@ -28,6 +31,7 @@ export interface Section {
   section_label: string;
   grade_id: number;
   floor_id: number;
+  multicast_ip?: string;
 }
 
 export interface AudioClip {
@@ -60,5 +64,6 @@ export interface Bell {
 export interface SystemSettings {
   school_name: string;
   timezone: string;
+  school_multicast_ip?: string;
   [key: string]: unknown; // Allow for dynamic settings
 }

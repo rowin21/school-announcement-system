@@ -1,33 +1,74 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import type { Floor, Grade, Section, SystemSettings, AudioClip } from '../types';
+import { 
+  Settings, 
+  Layers, 
+  GraduationCap, 
+  LayoutGrid, 
+  Music, 
+  Save, 
+  Trash2, 
+  Edit,
+  Plus,
+  Server,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 
 const SettingsPage = () => {
   const [floors, setFloors] = useState<Floor[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [settings, setSettings] = useState<SystemSettings>({ school_name: '', timezone: '' });
+  const [isUpdating, setIsUpdating] = useState(false);
 
   const fetchMetadata = useCallback(async () => {
-    const [f, g, s, st] = await Promise.all([
-      fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
-      fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
-      fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json()),
-      fetch(`${API_BASE_URL}/settings`).then(r => r.json())
-    ]);
-    setFloors(f);
-    setGrades(g);
-    setSections(s);
-    setSettings(st);
+    try {
+      const [f, g, s, st] = await Promise.all([
+        fetch(`${API_BASE_URL}/zones/floors`).then(r => r.json()),
+        fetch(`${API_BASE_URL}/zones/grades`).then(r => r.json()),
+        fetch(`${API_BASE_URL}/zones/sections`).then(r => r.json()),
+        fetch(`${API_BASE_URL}/settings`).then(r => r.json())
+      ]);
+      setFloors(f);
+      setGrades(g);
+      setSections(s);
+      setSettings(st);
+    } catch (err: unknown) {
+      console.error('Failed to fetch settings:', err);
+    }
   }, []);
 
-  const updateSetting = async (key: string, value: string) => {
-    await fetch(`${API_BASE_URL}/settings/${key}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value })
-    });
-    fetchMetadata();
+  const updateSetting = async (key: string, value: string | undefined) => {
+    if (!value) return;
+    setIsUpdating(true);
+    try {
+      await fetch(`${API_BASE_URL}/settings/${key}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value })
+      });
+      await fetchMetadata();
+    } catch (err: unknown) {
+      console.error('Failed to update setting:', err);
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   useEffect(() => {
@@ -38,67 +79,88 @@ const SettingsPage = () => {
   }, [fetchMetadata]);
 
   return (
-    <div>
-      <h2 className="heading-l">Settings</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div className="card">
-          <h3 className="heading-s" style={{ marginBottom: '16px' }}>General Settings</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '10px', alignItems: 'center' }}>
-            <label>School-wide Multicast IP:</label>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <input 
-                value={settings.school_multicast_ip || ''} 
-                onChange={(e) => setSettings({ ...settings, school_multicast_ip: e.target.value })}
-                placeholder="e.g. 239.1.1.1"
-              />
-              <button className="btn-primary" onClick={() => updateSetting('school_multicast_ip', settings.school_multicast_ip)}>Update</button>
+    <div className="space-y-10 animate-in fade-in duration-500 max-w-6xl mx-auto">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <div className="space-y-1">
+          <h1 className="text-4xl font-black tracking-tight flex items-center gap-3">
+            <Settings className="h-10 w-10 text-indigo-600" />
+            Control Center
+          </h1>
+          <p className="text-muted-foreground font-medium">Fine-tune school infrastructure and global parameters.</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-8">
+        <Card className="border-2 shadow-xl rounded-3xl overflow-hidden">
+          <CardHeader className="bg-slate-50 dark:bg-slate-900/50 border-b p-6">
+            <CardTitle className="text-xl font-bold flex items-center gap-2">
+              <Server className="h-5 w-5 text-indigo-600" />
+              Global Relays
+            </CardTitle>
+            <CardDescription>Network-wide communication settings.</CardDescription>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="flex flex-col md:flex-row items-end gap-4 max-w-2xl">
+              <div className="flex-1 space-y-3">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Campus Multicast IP</Label>
+                <Input 
+                  value={(settings.school_multicast_ip as string) || ''} 
+                  onChange={(e) => setSettings({ ...settings, school_multicast_ip: e.target.value })}
+                  className="h-12 rounded-xl border-2 font-mono font-bold focus-visible:ring-indigo-600"
+                  placeholder="239.1.1.1"
+                />
+              </div>
+              <Button 
+                disabled={isUpdating}
+                onClick={() => updateSetting('school_multicast_ip', settings.school_multicast_ip as string)}
+                className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-100 font-bold"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                Update Settings
+              </Button>
             </div>
-          </div>
-        </div>
-        <AccordionSection title="Floors" refreshMetadata={fetchMetadata}>
-          {(refresh) => <ZoneList data={floors} refresh={() => { refresh(); fetchMetadata(); }} type="floor" />}
-        </AccordionSection>
-        <AccordionSection title="Grades" refreshMetadata={fetchMetadata}>
-          {(refresh) => <ZoneList data={grades} refresh={() => { refresh(); fetchMetadata(); }} type="grade" />}
-        </AccordionSection>
-        <AccordionSection title="Sections" refreshMetadata={fetchMetadata}>
-          {(refresh) => <ZoneList data={sections} refresh={() => { refresh(); fetchMetadata(); }} type="section" grades={grades} floors={floors} />}
-        </AccordionSection>
-        <AccordionSection title="Bell Audio Library" refreshMetadata={fetchMetadata}>
-          {(refresh) => <BellAudioList refresh={() => { refresh(); fetchMetadata(); }} />}
-        </AccordionSection>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 shadow-2xl rounded-3xl overflow-hidden">
+          <Tabs defaultValue="floors" className="w-full">
+            <CardHeader className="bg-slate-50 dark:bg-slate-900/50 border-b p-0">
+              <TabsList className="w-full justify-start rounded-none bg-transparent p-0 h-auto border-b">
+                <TabsTrigger value="floors" className="px-8 py-6 rounded-none data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:border-b-4 data-[state=active]:border-indigo-600 font-black text-xs uppercase tracking-widest">
+                  <Layers className="h-4 w-4 mr-2" />
+                  Floors
+                </TabsTrigger>
+                <TabsTrigger value="grades" className="px-8 py-6 rounded-none data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:border-b-4 data-[state=active]:border-indigo-600 font-black text-xs uppercase tracking-widest">
+                  <GraduationCap className="h-4 w-4 mr-2" />
+                  Grades
+                </TabsTrigger>
+                <TabsTrigger value="sections" className="px-8 py-6 rounded-none data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:border-b-4 data-[state=active]:border-indigo-600 font-black text-xs uppercase tracking-widest">
+                  <LayoutGrid className="h-4 w-4 mr-2" />
+                  Sections
+                </TabsTrigger>
+                <TabsTrigger value="audio" className="px-8 py-6 rounded-none data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:border-b-4 data-[state=active]:border-indigo-600 font-black text-xs uppercase tracking-widest">
+                  <Music className="h-4 w-4 mr-2" />
+                  Audio
+                </TabsTrigger>
+              </TabsList>
+            </CardHeader>
+            <CardContent className="p-0">
+              <TabsContent value="floors" className="m-0 focus-visible:ring-0">
+                <ZoneList data={floors} refresh={fetchMetadata} type="floor" />
+              </TabsContent>
+              <TabsContent value="grades" className="m-0 focus-visible:ring-0">
+                <ZoneList data={grades} refresh={fetchMetadata} type="grade" />
+              </TabsContent>
+              <TabsContent value="sections" className="m-0 focus-visible:ring-0">
+                <ZoneList data={sections} refresh={fetchMetadata} type="section" grades={grades} floors={floors} />
+              </TabsContent>
+              <TabsContent value="audio" className="m-0 focus-visible:ring-0">
+                <BellAudioList refresh={fetchMetadata} />
+              </TabsContent>
+            </CardContent>
+          </Tabs>
+        </Card>
       </div>
-    </div>
-  );
-};
-
-interface AccordionSectionProps {
-  title: string;
-  children: (refresh: () => Promise<void>) => React.ReactNode;
-  refreshMetadata: () => Promise<void>;
-}
-
-const AccordionSection = ({ title, children, refreshMetadata }: AccordionSectionProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  const refresh = async () => {
-    await refreshMetadata();
-  };
-
-  return (
-    <div className="card" style={{ padding: 0 }}>
-      <div 
-        onClick={() => setIsOpen(!isOpen)} 
-        style={{ padding: '20px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: '700' }}
-      >
-        {title}
-        <span>{isOpen ? '▲' : '▼'}</span>
-      </div>
-      {isOpen && (
-        <div style={{ padding: '0 20px 20px 20px', borderTop: '1px solid var(--border)' }}>
-          {children(refresh)}
-        </div>
-      )}
     </div>
   );
 };
@@ -107,195 +169,243 @@ type ZoneItem = Floor | Grade | Section;
 
 interface ZoneListProps {
   data: ZoneItem[];
-  refresh: () => void;
+  refresh: () => Promise<void>;
   type: 'floor' | 'grade' | 'section';
   grades?: Grade[];
   floors?: Floor[];
 }
 
-const ZoneList = ({ data, refresh, type, grades, floors }: ZoneListProps) => {
-  const [isAdding, setIsAdding] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState<Partial<ZoneItem>>({});
+const ZoneList = ({ data, refresh, type }: ZoneListProps) => {
+  const navigate = useNavigate();
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm(`Are you sure you want to delete this ${type}?`)) return;
-    await fetch(`${API_BASE_URL}/zones/${type}s/${id}`, { method: 'DELETE' });
-    refresh();
+    if (!window.confirm(`Delete this ${type}?`)) return;
+    try {
+      await fetch(`${API_BASE_URL}/zones/${type}s/${id}`, { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const method = editingId ? 'PUT' : 'POST';
-    const url = editingId ? `${API_BASE_URL}/zones/${type}s/${editingId}` : `${API_BASE_URL}/zones/${type}s`;
-    
-    await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(formData)
-    });
-    setIsAdding(false);
-    setEditingId(null);
-    setFormData({});
-    refresh();
+  const handleEdit = (id: number) => {
+    navigate(`/settings/${type}s/edit/${id}`);
   };
 
-  const startEdit = (item: Floor | Grade | Section) => {
-    setEditingId(item.id);
-    setFormData(item);
-    setIsAdding(true);
+  const handleAdd = () => {
+    navigate(`/settings/${type}s/new`);
   };
 
   return (
-    <div style={{ paddingTop: '20px' }}>
-      <table style={{ width: '100%', textAlign: 'left' }}>
-        <thead>
-          <tr style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-            <th style={{ padding: '8px' }}>Name / Info</th>
-            <th style={{ padding: '8px' }}>Multicast IP</th>
-            <th style={{ padding: '8px' }}>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((item) => (
-            <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ padding: '8px' }}>
-                {type === 'floor' && `${(item as Floor).name} (Lvl ${(item as Floor).floor_number})`}
-                {type === 'grade' && `Grade ${(item as Grade).grade_number}`}
-                {type === 'section' && `${(item as Section).section_label}`}
-              </td>
-              <td style={{ padding: '8px' }}>
-                <code>{(item as Floor | Grade | Section).multicast_ip || '-'}</code>
-              </td>
-              <td style={{ padding: '8px', display: 'flex', gap: '8px' }}>
-                <button className="btn-outline" onClick={() => startEdit(item)} style={{ padding: '4px 8px' }}>Edit</button>
-                <button className="btn-outline" onClick={() => handleDelete(item.id)} style={{ color: 'var(--danger)', padding: '4px 8px' }}>Delete</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      
-      {!isAdding ? (
-        <button className="btn-primary" onClick={() => { setIsAdding(true); setEditingId(null); setFormData({}); }} style={{ marginTop: '16px' }}>+ Add {type}</button>
-      ) : (
-        <form onSubmit={handleSave} style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '400px' }}>
-          <h4 style={{ margin: 0 }}>{editingId ? 'Edit' : 'Add New'} {type}</h4>
-          {type === 'floor' && (
-            <>
-              <input placeholder="Floor Name (e.g. Ground Floor)" value={(formData as Floor).name || ''} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-              <input type="number" placeholder="Floor Number" value={(formData as Floor).floor_number || ''} onChange={e => setFormData({ ...formData, floor_number: Number(e.target.value) })} required />
-              <input placeholder="Multicast IP (e.g. 239.1.1.10)" value={(formData as Floor).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
-            </>
-          )}
-          {type === 'grade' && (
-            <>
-              <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" value={(formData as Grade).grade_number || ''} onChange={e => setFormData({ ...formData, grade_number: Number(e.target.value) })} required />
-              <input placeholder="Multicast IP (e.g. 239.1.1.20)" value={(formData as Grade).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
-            </>
-          )}
-          {type === 'section' && (
-             <>
-              <input placeholder="Section Label (e.g. A, B, Rose)" value={(formData as Section).section_label || ''} onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
-              <select value={(formData as Section).grade_id || ''} onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
-                <option value="">Select Grade...</option>
-                {grades && grades.map((g: Grade) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
-              </select>
-              <select value={(formData as Section).floor_id || ''} onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
-                <option value="">Select Floor...</option>
-                {floors && floors.map((f: Floor) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </select>
-              <input placeholder="Speaker IP (e.g. 192.168.1.100)" value={(formData as Section).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
-             </>
-          )}
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button type="submit" className="btn-primary">{editingId ? 'Update' : 'Save'}</button>
-            <button type="button" className="btn-outline" onClick={() => { setIsAdding(false); setEditingId(null); setFormData({}); }}>Cancel</button>
-          </div>
-        </form>
-      )}
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <Badge variant="outline" className="px-3 py-1 font-black text-[10px] uppercase tracking-widest text-indigo-600 bg-indigo-50 border-indigo-200">
+          {data.length} Units Registered
+        </Badge>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={handleAdd}
+          className="rounded-xl border-2 font-bold gap-2"
+        >
+          <Plus className="h-4 w-4" />
+          Add {type}
+        </Button>
+      </div>
+
+      <div className="border rounded-2xl overflow-hidden">
+        <Table>
+          <TableHeader className="bg-slate-50/50">
+            <TableRow>
+              <TableHead className="font-black text-[10px] uppercase tracking-widest pl-6">Label / Designation</TableHead>
+              <TableHead className="font-black text-[10px] uppercase tracking-widest">Network Vector</TableHead>
+              <TableHead className="text-right pr-6 font-black text-[10px] uppercase tracking-widest">Control</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((item) => (
+              <TableRow key={item.id} className="group hover:bg-slate-50/50">
+                <TableCell className="font-bold pl-6">
+                  {type === 'floor' && (
+                    <div className="flex flex-col">
+                      <span>{(item as Floor).name}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-tighter font-medium">Level {(item as Floor).floor_number}</span>
+                    </div>
+                  )}
+                  {type === 'grade' && (
+                    <div className="flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-indigo-400" />
+                      <span>Grade {(item as Grade).grade_number}</span>
+                    </div>
+                  )}
+                  {type === 'section' && (
+                    <div className="flex flex-col">
+                      <span>{(item as Section).section_label}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase tracking-tighter font-medium italic">Standard Section</span>
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <code className="text-xs font-bold bg-slate-100 px-2 py-1 rounded text-indigo-600">
+                    {(item as Floor | Grade | Section).multicast_ip || '-'}
+                  </code>
+                </TableCell>
+                <TableCell className="text-right pr-6">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(item.id)} className="h-8 w-8 rounded-lg hover:text-indigo-600">
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => handleDelete(item.id)} className="h-8 w-8 rounded-lg hover:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+
     </div>
   );
 };
 
-
-interface BellAudioListProps {
-  refresh: () => void;
-}
-
-const BellAudioList = ({ refresh }: BellAudioListProps) => {
+const BellAudioList = ({ refresh }: { refresh: () => Promise<void> }) => {
   const [clips, setClips] = useState<AudioClip[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [label, setLabel] = useState('');
   
-  const fetchClips = async () => {
-    const res = await fetch(`${API_BASE_URL}/audio/clips`);
-    const allClips = await res.json();
-    setClips(allClips.filter((c: AudioClip) => c.clip_type === 'bell'));
-  };
+  const fetchClips = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/audio/clips`);
+      const allClips = await res.json();
+      setClips(allClips.filter((c: AudioClip) => c.clip_type === 'bell'));
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
 
   useEffect(() => {
     const init = async () => {
       await fetchClips();
     };
     init();
-  }, []);
+  }, [fetchClips]);
 
   const handleUpload = async (file: File) => {
-    if (!label) {
-      alert('Please enter a label for the bell sound first.');
-      return;
-    }
+    if (!label) return;
     const formData = new FormData();
     formData.append('audio', file);
     formData.append('label', label);
     formData.append('clip_type', 'bell');
 
-    await fetch(`${API_BASE_URL}/audio/upload`, {
-      method: 'POST',
-      body: formData
-    });
-    setLabel('');
-    setIsAdding(false);
-    fetchClips();
-    refresh();
+    try {
+      await fetch(`${API_BASE_URL}/audio/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      setLabel('');
+      setIsAdding(false);
+      await fetchClips();
+      await refresh();
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Delete this bell sound?')) return;
-    await fetch(`${API_BASE_URL}/audio/clips/${id}`, { method: 'DELETE' });
-    fetchClips();
-    refresh();
+    try {
+      await fetch(`${API_BASE_URL}/audio/clips/${id}`, { method: 'DELETE' });
+      await fetchClips();
+      await refresh();
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   return (
-    <div style={{ paddingTop: '20px' }}>
-      <table style={{ width: '100%', textAlign: 'left' }}>
-        <thead>
-          <tr style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-            <th style={{ padding: '8px' }}>Label</th>
-            <th style={{ padding: '8px' }}>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {clips.map((item) => (
-            <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ padding: '8px' }}>{item.label}</td>
-              <td style={{ padding: '8px' }}>
-                <button className="btn-outline" onClick={() => handleDelete(item.id)} style={{ color: 'var(--danger)', padding: '4px 8px' }}>Delete</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <Badge variant="outline" className="px-3 py-1 font-black text-[10px] uppercase tracking-widest text-indigo-600 bg-indigo-50 border-indigo-200">
+          {clips.length} Assets in Library
+        </Badge>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => setIsAdding(true)}
+          className="rounded-xl border-2 font-bold gap-2"
+        >
+          <Plus className="h-4 w-4" />
+          Upload Sound
+        </Button>
+      </div>
 
-      {!isAdding ? (
-        <button className="btn-primary" onClick={() => setIsAdding(true)} style={{ marginTop: '16px' }}>+ Upload Bell Sound</button>
-      ) : (
-        <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '300px' }}>
-          <input placeholder="Bell Label (e.g. Period Start)" value={label} onChange={e => setLabel(e.target.value)} required />
-          <input type="file" accept=".wav,.mp3" onChange={e => e.target.files?.[0] && handleUpload(e.target.files[0])} />
-          <button type="button" className="btn-outline" onClick={() => setIsAdding(false)}>Cancel</button>
+      <div className="border rounded-2xl overflow-hidden">
+        <Table>
+          <TableHeader className="bg-slate-50/50">
+            <TableRow>
+              <TableHead className="font-black text-[10px] uppercase tracking-widest pl-6">Audio Asset Label</TableHead>
+              <TableHead className="font-black text-[10px] uppercase tracking-widest">Type</TableHead>
+              <TableHead className="text-right pr-6 font-black text-[10px] uppercase tracking-widest">Control</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {clips.map((item) => (
+              <TableRow key={item.id} className="group hover:bg-slate-50/50">
+                <TableCell className="font-bold pl-6">
+                  <div className="flex items-center gap-3">
+                    <div className="h-8 w-8 bg-indigo-100 rounded-lg flex items-center justify-center">
+                      <Music className="h-4 w-4 text-indigo-600" />
+                    </div>
+                    <span>{item.label}</span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-100 border-0 text-[10px] font-bold uppercase tracking-tighter">System Asset</Badge>
+                </TableCell>
+                <TableCell className="text-right pr-6">
+                  <Button variant="ghost" size="icon" onClick={() => handleDelete(item.id)} className="h-8 w-8 rounded-lg hover:text-destructive">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {isAdding && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md border-0 shadow-2xl rounded-[2.5rem] overflow-hidden animate-in zoom-in-95 duration-300">
+            <CardHeader className="bg-indigo-600 text-white p-8">
+              <div className="flex justify-between items-center">
+                <CardTitle className="text-2xl font-black">Upload Asset</CardTitle>
+                <Button variant="ghost" size="icon" onClick={() => setIsAdding(false)} className="text-white hover:bg-white/20 rounded-full">
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+              <CardDescription className="text-indigo-100 font-medium">Add a new WAV file to the automation library.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-8 space-y-6">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Label</Label>
+                <Input placeholder="e.g. Period Transition" value={label} onChange={e => setLabel(e.target.value)} className="h-12 rounded-xl border-2 font-bold px-4" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Source File (.WAV)</Label>
+                <div className="relative h-32 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer group">
+                  <Plus className="h-6 w-6 text-slate-300 group-hover:text-indigo-600 transition-colors" />
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Select Audio File</span>
+                  <input type="file" accept=".wav" className="absolute inset-0 opacity-0 cursor-pointer" onChange={e => e.target.files?.[0] && handleUpload(e.target.files[0])} />
+                </div>
+              </div>
+            </CardContent>
+            <div className="p-8 bg-slate-50 border-t">
+              <Button variant="outline" className="w-full h-14 rounded-2xl font-bold border-2" onClick={() => setIsAdding(false)}>Cancel</Button>
+            </div>
+          </Card>
         </div>
       )}
     </div>
