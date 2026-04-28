@@ -37,21 +37,23 @@ const EditEmergencyPage = () => {
   const [newFile, setNewFile] = useState<File | null>(null);
 
   useEffect(() => {
-    const fetchEmergency = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/emergency/${id}`);
-        if (!res.ok) throw new Error('Alert not found');
-        const data = await res.json();
-        setLabel(data.label);
-        setCurrentFilename(data.filename);
-      } catch (err: unknown) {
-        setMsg({ type: 'error', text: (err as Error).message });
-      } finally {
-        setIsLoading(false);
-      }
+    const init = async () => {
+      const fetchEmergency = async () => {
+        try {
+          const res = await fetch(`${API_BASE_URL}/emergency/${id}`);
+          if (!res.ok) throw new Error('Alert not found');
+          const data = await res.json();
+          setLabel(data.label);
+          setCurrentFilename(data.filename);
+        } catch (err: unknown) {
+          setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      await fetchEmergency();
     };
-
-    Promise.resolve().then(() => fetchEmergency());
+    init();
   }, [id]);
 
   const startRecording = async () => {
@@ -128,7 +130,7 @@ const EditEmergencyPage = () => {
         setMsg({ type: 'error', text: data.error || 'Update failed.' });
       }
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 

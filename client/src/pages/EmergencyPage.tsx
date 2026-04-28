@@ -69,8 +69,10 @@ const EmergencyPage = () => {
   }, []);
 
   useEffect(() => {
-    // Wrap in a promise to ensure it's treated as an async task by the compiler
-    Promise.resolve().then(() => fetchEmergencies());
+    const init = async () => {
+      await fetchEmergencies();
+    };
+    init();
   }, [fetchEmergencies]);
 
   const triggerEmergency = async (id: number) => {
@@ -86,7 +88,7 @@ const EmergencyPage = () => {
         setMsg({ type: 'error', text: data.error || 'Failed to trigger.' });
       }
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -132,7 +134,7 @@ const EmergencyPage = () => {
       };
 
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -197,7 +199,7 @@ const EmergencyPage = () => {
         fetchEmergencies();
       }
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -207,7 +209,7 @@ const EmergencyPage = () => {
       await fetch(`${API_BASE_URL}/emergency/${id}`, { method: 'DELETE' });
       fetchEmergencies();
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 

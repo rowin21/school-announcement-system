@@ -31,7 +31,10 @@ const SettingsPage = () => {
   };
 
   useEffect(() => {
-    Promise.resolve().then(() => fetchMetadata());
+    const init = async () => {
+      await fetchMetadata();
+    };
+    init();
   }, [fetchMetadata]);
 
   return (
@@ -100,8 +103,10 @@ const AccordionSection = ({ title, children, refreshMetadata }: AccordionSection
   );
 };
 
+type ZoneItem = Floor | Grade | Section;
+
 interface ZoneListProps {
-  data: (Floor | Grade | Section | unknown)[];
+  data: ZoneItem[];
   refresh: () => void;
   type: 'floor' | 'grade' | 'section';
   grades?: Grade[];
@@ -111,7 +116,7 @@ interface ZoneListProps {
 const ZoneList = ({ data, refresh, type, grades, floors }: ZoneListProps) => {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState<Record<string, unknown>>({});
+  const [formData, setFormData] = useState<Partial<ZoneItem>>({});
 
   const handleDelete = async (id: number) => {
     if (!window.confirm(`Are you sure you want to delete this ${type}?`)) return;
@@ -155,12 +160,12 @@ const ZoneList = ({ data, refresh, type, grades, floors }: ZoneListProps) => {
           {data.map((item) => (
             <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '8px' }}>
-                {type === 'floor' && `${item.name} (Lvl ${item.floor_number})`}
-                {type === 'grade' && `Grade ${item.grade_number}`}
-                {type === 'section' && `${item.section_label}`}
+                {type === 'floor' && `${(item as Floor).name} (Lvl ${(item as Floor).floor_number})`}
+                {type === 'grade' && `Grade ${(item as Grade).grade_number}`}
+                {type === 'section' && `${(item as Section).section_label}`}
               </td>
               <td style={{ padding: '8px' }}>
-                <code>{item.multicast_ip || '-'}</code>
+                <code>{(item as Floor | Grade | Section).multicast_ip || '-'}</code>
               </td>
               <td style={{ padding: '8px', display: 'flex', gap: '8px' }}>
                 <button className="btn-outline" onClick={() => startEdit(item)} style={{ padding: '4px 8px' }}>Edit</button>
@@ -178,29 +183,29 @@ const ZoneList = ({ data, refresh, type, grades, floors }: ZoneListProps) => {
           <h4 style={{ margin: 0 }}>{editingId ? 'Edit' : 'Add New'} {type}</h4>
           {type === 'floor' && (
             <>
-              <input placeholder="Floor Name (e.g. Ground Floor)" value={formData.name || ''} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
-              <input type="number" placeholder="Floor Number" value={formData.floor_number || ''} onChange={e => setFormData({ ...formData, floor_number: e.target.value })} required />
-              <input placeholder="Multicast IP (e.g. 239.1.1.10)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
+              <input placeholder="Floor Name (e.g. Ground Floor)" value={(formData as Floor).name || ''} onChange={e => setFormData({ ...formData, name: e.target.value })} required />
+              <input type="number" placeholder="Floor Number" value={(formData as Floor).floor_number || ''} onChange={e => setFormData({ ...formData, floor_number: Number(e.target.value) })} required />
+              <input placeholder="Multicast IP (e.g. 239.1.1.10)" value={(formData as Floor).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
             </>
           )}
           {type === 'grade' && (
             <>
-              <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" value={formData.grade_number || ''} onChange={e => setFormData({ ...formData, grade_number: e.target.value })} required />
-              <input placeholder="Multicast IP (e.g. 239.1.1.20)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
+              <input type="number" placeholder="Grade Number (e.g. 1, 2, 3)" value={(formData as Grade).grade_number || ''} onChange={e => setFormData({ ...formData, grade_number: Number(e.target.value) })} required />
+              <input placeholder="Multicast IP (e.g. 239.1.1.20)" value={(formData as Grade).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
             </>
           )}
           {type === 'section' && (
              <>
-              <input placeholder="Section Label (e.g. A, B, Rose)" value={formData.section_label || ''} onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
-              <select value={formData.grade_id || ''} onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
+              <input placeholder="Section Label (e.g. A, B, Rose)" value={(formData as Section).section_label || ''} onChange={e => setFormData({ ...formData, section_label: e.target.value })} required />
+              <select value={(formData as Section).grade_id || ''} onChange={e => setFormData({ ...formData, grade_id: Number(e.target.value) })} required>
                 <option value="">Select Grade...</option>
                 {grades && grades.map((g: Grade) => <option key={g.id} value={g.id}>Grade {g.grade_number}</option>)}
               </select>
-              <select value={formData.floor_id || ''} onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
+              <select value={(formData as Section).floor_id || ''} onChange={e => setFormData({ ...formData, floor_id: Number(e.target.value) })} required>
                 <option value="">Select Floor...</option>
                 {floors && floors.map((f: Floor) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
-              <input placeholder="Speaker IP (e.g. 192.168.1.100)" value={formData.multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
+              <input placeholder="Speaker IP (e.g. 192.168.1.100)" value={(formData as Section).multicast_ip || ''} onChange={e => setFormData({ ...formData, multicast_ip: e.target.value })} />
              </>
           )}
           <div style={{ display: 'flex', gap: '10px' }}>
@@ -230,7 +235,10 @@ const BellAudioList = ({ refresh }: BellAudioListProps) => {
   };
 
   useEffect(() => {
-    fetchClips();
+    const init = async () => {
+      await fetchClips();
+    };
+    init();
   }, []);
 
   const handleUpload = async (file: File) => {

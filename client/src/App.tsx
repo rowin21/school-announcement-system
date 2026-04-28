@@ -4,6 +4,8 @@ import EmergencyPage from './pages/EmergencyPage';
 import EditEmergencyPage from './pages/EditEmergencyPage';
 import DashboardPage from './pages/DashboardPage';
 import BellsPage from './pages/BellsPage';
+import EditBellPage from './pages/EditBellPage';
+import NewBellPage from './pages/NewBellPage';
 import SettingsPage from './pages/SettingsPage';
 import Header from './components/Header';
 import './index.css';
@@ -44,6 +46,8 @@ function App() {
           <Route path="/emergency/edit/:id" element={<EditEmergencyPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/bells" element={<BellsPage />} />
+          <Route path="/bells/new" element={<NewBellPage />} />
+          <Route path="/bells/edit/:id" element={<EditBellPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </Layout>

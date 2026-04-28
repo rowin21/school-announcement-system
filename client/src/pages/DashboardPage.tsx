@@ -12,7 +12,8 @@ import {
   Send,
   Clock,
   AlertCircle,
-  Activity
+  Activity,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Plus } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 const DashboardPage = () => {
@@ -59,10 +60,9 @@ const DashboardPage = () => {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
 
-  // Schedule Tab State
   const [scheduledAt, setScheduledAt] = useState('');
   const [clips, setClips] = useState<AudioClip[]>([]);
-  const [selectedClipId, setSelectedClipId] = useState<number | ''>('');
+  const [selectedClipId, setSelectedClipId] = useState<number | null>(null);
   const [upcoming, setUpcoming] = useState<ScheduledAnnouncement[]>([]);
 
   const fetchClips = useCallback(async () => {
@@ -87,10 +87,10 @@ const DashboardPage = () => {
   useEffect(() => {
     localStorage.setItem('aura_dashboard_tab', activeTab);
     if (activeTab === 'schedule') {
-      Promise.resolve().then(() => {
-        fetchClips();
-        fetchUpcoming();
-      });
+      const init = async () => {
+        await Promise.all([fetchClips(), fetchUpcoming()]);
+      };
+      init();
     }
   }, [activeTab, fetchClips, fetchUpcoming]);
 
@@ -115,7 +115,7 @@ const DashboardPage = () => {
       audioCtxRef.current = audioCtx;
       await audioCtx.audioWorklet.addModule('/worklets/pcm-processor.js');
       
-      const source = audioCtx.mediaStreamSource ?? audioCtx.createMediaStreamSource(stream);
+      const source = audioCtx.createMediaStreamSource(stream);
       const pcmNode = new AudioWorkletNode(audioCtx, 'pcm-processor');
 
       const ws = new WebSocket(`${WS_BASE_URL}/ws/live-audio`);
@@ -152,7 +152,7 @@ const DashboardPage = () => {
         stopLive();
       };
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -215,8 +215,8 @@ const DashboardPage = () => {
       setAudioBlob(null);
       setAudioUrl(null);
       setUploadFile(null);
-    } catch (err) {
-      setMsg({ type: 'error', text: (err as Error).message });
+    } catch (err: unknown) {
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -237,7 +237,7 @@ const DashboardPage = () => {
       setMsg({ type: 'success', text: 'Announcement scheduled successfully!' });
       fetchUpcoming();
     } catch (err: unknown) {
-      setMsg({ type: 'error', text: (err as Error).message });
+      setMsg({ type: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -490,7 +490,7 @@ const DashboardPage = () => {
                               </Button>
                             </div>
                           </div>
-                          <Select value={String(selectedClipId)} onValueChange={(v) => setSelectedClipId(Number(v))}>
+                          <Select value={selectedClipId ? String(selectedClipId) : ""} onValueChange={(v) => setSelectedClipId(Number(v))}>
                             <SelectTrigger className="h-14 font-bold rounded-xl border-2 bg-white px-6">
                               <SelectValue placeholder="Select audio file..." />
                             </SelectTrigger>
